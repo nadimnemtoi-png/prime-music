@@ -12164,7 +12164,11 @@ function duelNext(){
   const p=document.getElementById("dlPic"); if(p){ p.innerHTML=pic; p.className="dl-pic"; }
   const a=document.getElementById("dlAns"), btn=(o,k,lab)=>`<button id="dla${k}" data-h=${__HT} data-onclick="duelAns(${k})">${lab==null?o:lab}</button>`;
   if(a){ a.className="dl-ans"+(q.lay?" "+q.lay:"");
-    if(q.lay==="kb") a.innerHTML=`<div class="dl-kb">${q.opts.slice(0,7).map((o,k)=>btn(o,k,"")).join("")}${[1,2,4,5,6].map((i,j)=>`<button id="dla${7+j}" class="bk" style="left:${i/7*100}%" data-h=${__HT} data-onclick="duelAns(${7+j})"></button>`).join("")}</div>`;
+    if(q.lay==="kb"){   // clapele răspund la ATINGERE (pointerdown), nu la „click”: la click, dacă degetul ieșea puțin de pe clapă
+      // (clapa se micșora la apăsare, iar clapa neagră sărea din loc), apăsarea nu se înregistra deloc
+      if(!document.getElementById("dl-kb-css")){ const st=document.createElement("style"); st.id="dl-kb-css"; st.textContent=".dl-kb{gap:0!important}.dl-kb button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}.dl-kb button:active{transform:none!important}.dl-kb button.bk:active{transform:translateX(-50%)!important}"; document.head.appendChild(st); }
+      const wk=(o,k)=>`<button id="dla${k}" data-h=${__HT} data-onpointerdown="duelAns(${k})"></button>`;
+      a.innerHTML=`<div class="dl-kb">${q.opts.slice(0,7).map(wk).join("")}${[1,2,4,5,6].map((i,j)=>`<button id="dla${7+j}" class="bk" style="left:${i/7*100}%" data-h=${__HT} data-onpointerdown="duelAns(${7+j})"></button>`).join("")}</div>`; }
     else if(q.lay==="neck") a.innerHTML=`<div class="dl-neck">${q.opts.map((o,k)=>btn(o,k,"")).join("")}</div><div class="dl-neckl">${["0","1","2","3","4","5"].map(x=>`<span>${x}</span>`).join("")}</div>`;
     else a.innerHTML=q.opts.map((o,k)=>btn(o,k)).join("");
   }

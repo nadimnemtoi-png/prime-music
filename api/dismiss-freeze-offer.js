@@ -64,10 +64,11 @@ export default async function handler(req, res) {
 
   try {
     // Recalculam noi "ultima zi acoperita", nu avem incredere in ce trimite clientul.
+    // 400 de zile și doar înregistrările (type=clip) — la fel ca streak-bonus.js și use-freeze.js
     const since = new Date();
-    since.setDate(since.getDate() - 90);
+    since.setDate(since.getDate() - 400);
     const [prRes, gsRes, fzRes] = await Promise.all([
-      fetch(`${SB_URL}/rest/v1/practice_logs?student_id=eq.${payload.student_id}&select=created_at&created_at=gte.${since.toISOString()}`, { headers: sbHeaders }),
+      fetch(`${SB_URL}/rest/v1/practice_logs?student_id=eq.${payload.student_id}&type=eq.clip&select=created_at&created_at=gte.${since.toISOString()}`, { headers: sbHeaders }),
       pagedFetch(`${SB_URL}/rest/v1/game_scores?student_id=eq.${payload.student_id}&select=played_at&played_at=gte.${since.toISOString()}`, sbHeaders),
       fetch(`${SB_URL}/rest/v1/streak_freezes?student_id=eq.${payload.student_id}&select=date`, { headers: sbHeaders }),
     ]);

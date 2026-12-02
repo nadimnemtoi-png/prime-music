@@ -77,8 +77,11 @@ export default async function handler(req, res) {
     // Recalculam streak-ul din sursele reale (practice_logs + game_scores +
     // zilele acoperite cu Freeze) — nu avem niciodata incredere in ce trimite
     // telefonul elevului.
+    // 400 de zile (ca în aplicație). Cu doar 90, la seriile de ~90 de zile streak-ul calculat aici
+    // ieșea mai mic decât cel deja răsplătit → award_streak_coins o lua de la zero și plătea din nou
+    // toate bonusurile (570 de monede — Elisa Axinte, Levi Grosu, Noah Ciobanu etc., 01–02.12.2026).
     const since = new Date();
-    since.setDate(since.getDate() - 90);
+    since.setDate(since.getDate() - 400);
     const [prRes, gsRes, fzRes, stRes] = await Promise.all([
       // Folosim last_activity_at (ultima data cand elevul a trimis o
       // inregistrare, chiar daca randul saptamanii fusese creat mai devreme),
