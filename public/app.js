@@ -2524,6 +2524,7 @@ function render(){
   }
   if(A.page==="scoruri") rScoruri().then(html=>{const el=document.getElementById("scoruri-async");if(el)el.outerHTML=html;});
   if(A.page==="statistici"&&(A.statTab||"fin")==="traf") rTrafficStats().then(html=>{const el=document.getElementById("traffic-stats-async");if(el)el.outerHTML=html;});
+  if(A.page==="statistici"&&A.statTab==="prof"&&isAdmin()) rTeacherStats().then(html=>{const el=document.getElementById("teacher-stats-async");if(el)el.outerHTML=html;});
   if(A.page==="student"&&A.student) rLoginHistory(A.student.id).then(html=>{const el=document.getElementById("login-history-async");if(el){el.outerHTML=html;psLhFit();}});
   if(A.page==="student"&&A.student) rProfStreak(A.student.id).then(html=>{const el=document.getElementById("prof-streak-async");if(el)el.outerHTML=html;});
   if(A.page==="student"&&A.student) rPwaBadge(A.student.id).then(html=>{const el=document.getElementById("pwa-badge-async");if(el)el.outerHTML=html;});
@@ -4515,15 +4516,16 @@ function rStatistici(){
     `).join("");
   }
 
-  const statTab=A.statTab||"fin";
+  const statTab=(A.statTab==="prof"&&!isAdmin())?"fin":(A.statTab||"fin");
   return`<div class="ph">
     <div><div class="ph-title">📊 Statistici</div><div class="ph-sub">Venituri și activitate</div></div>
   </div>
   <div class="pb">
 
-    <div style="display:flex;gap:6px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:4px;margin-bottom:20px;max-width:360px">
+    <div style="display:flex;gap:6px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:4px;margin-bottom:20px;max-width:${isAdmin()?520:360}px">
       <div data-h=${__HT} data-onclick="A.statTab='fin';render()" style="flex:1;text-align:center;padding:9px 14px;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;${statTab==="fin"?"background:var(--accent);color:#1a1200":"color:var(--text2)"}">💰 Financiar</div>
       <div data-h=${__HT} data-onclick="A.statTab='traf';render()" style="flex:1;text-align:center;padding:9px 14px;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;${statTab==="traf"?"background:var(--accent);color:#1a1200":"color:var(--text2)"}">📈 Trafic</div>
+      ${isAdmin()?`<div data-h=${__HT} data-onclick="A.statTab='prof';render()" style="flex:1;text-align:center;padding:9px 14px;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;white-space:nowrap;${statTab==="prof"?"background:var(--accent);color:#1a1200":"color:var(--text2)"}">👥 Profesori</div>`:""}
     </div>
 
     <div id="stat-panel-fin" style="${statTab==="fin"?"":"display:none"}">
@@ -4704,6 +4706,12 @@ function rStatistici(){
         <div style="text-align:center;padding:40px;color:var(--text2);font-size:13px">Se încarcă statisticile de trafic...</div>
       </div>
     </div>
+
+    ${isAdmin()?`<div id="stat-panel-prof" style="${statTab==="prof"?"":"display:none"}">
+      <div id="teacher-stats-async">
+        <div style="text-align:center;padding:40px;color:var(--text2);font-size:13px">Se încarcă statisticile profesorilor...</div>
+      </div>
+    </div>`:""}
 
   </div>`;
 }
@@ -4934,6 +4942,114 @@ async function rLoginHistory(studentId){
     <div class="lh-sum" title="Conectările la mai puțin de o oră distanță se numără o singură dată">${sum}</div>
     ${body}
   </div></div>`;
+}
+
+// ══════════════════════════════════════════════════════
+// STATISTICI › PROFESORI (doar administratorul) — elevi și vizite pe profesor,
+// fără nimic financiar și fără numele elevilor. Cifrele vin din funcția
+// admin_teacher_activity (Supabase), care refuză pe oricine nu e administrator.
+// ══════════════════════════════════════════════════════
+async function rTeacherStats(){
+  const days=[7,30,90].includes(A.profDays)?A.profDays:30;
+  const wrap=inner=>`<div id="teacher-stats-async">${inner}</div>`;
+  if(!isAdmin()) return wrap("");
+  let T=[];
+  try{
+    const r=await fetchWithRefresh(`${SB_URL}/rest/v1/rpc/admin_teacher_activity`,()=>({method:"POST",headers:H(),body:JSON.stringify({p_days:days})}));
+    if(!r.ok) throw await r.text();
+    T=await r.json();
+    if(!Array.isArray(T)) T=[];
+  }catch(e){
+    return wrap(`<div style="text-align:center;padding:30px;color:var(--text2);font-size:13px">Nu am putut încărca statisticile profesorilor.</div>`);
+  }
+  const COL=["#ffc90e","#b47cff","#3fd0a6","#3987e5","#ff7a59","#e85d9b","#9ccc3f"];
+  T.forEach((t,i)=>{t.c=COL[i%COL.length];t.per_day=t.per_day||[];t.per_hour=t.per_hour||Array(24).fill(0);});
+  const pct=(a,b)=>b?Math.round(a/b*100):0;
+  const nf=n=>(n||0).toLocaleString("ro-RO");
+  const sum=k=>T.reduce((a,t)=>a+(t[k]||0),0);
+  const box="background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px;margin-bottom:14px";
+  const kc="background:var(--surface2);border-radius:10px;padding:9px 10px;min-width:0";
+  const ks="display:block;font-size:10.5px;color:var(--text2);margin-top:2px;line-height:1.35";
+  const bar=(p,c)=>`<div style="height:6px;background:var(--surface3);border-radius:6px;overflow:hidden;margin-top:6px"><div style="height:100%;width:${Math.min(100,p)}%;background:${c}"></div></div>`;
+
+  function spark(s,c){
+    const w=260,h=38,mx=Math.max(...s,1);
+    if(s.length<2) return "";
+    const pts=s.map((v,i)=>`${(i/(s.length-1)*w).toFixed(1)},${(h-2-v/mx*(h-6)).toFixed(1)}`).join(" ");
+    return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" style="display:block"><polyline points="0,${h} ${pts} ${w},${h}" fill="${c}22" stroke="none"/><polyline points="${pts}" fill="none" stroke="${c}" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
+  }
+
+  // ── perioada ──
+  const per=[7,30,90].map(d=>`<button type="button" data-h=${__HT} data-onclick="A.profDays=${d};render()" style="padding:6px 14px;border-radius:20px;border:1px solid ${d===days?"var(--accent)":"var(--border2)"};background:transparent;color:${d===days?"var(--accent)":"var(--text2)"};font:600 12px var(--body);cursor:pointer">${d} zile</button>`).join("");
+
+  // ── totaluri ──
+  const tot=[
+    ["Elevi activi",nf(sum("students")),`la ${T.length} ${T.length===1?"profesor":"profesori"}`],
+    ["Elevi noi",nf(sum("new_students")),`în ultimele ${days} zile`],
+    ["Conectați",nf(sum("active_students")),`${pct(sum("active_students"),sum("students"))}% în ultimele ${days} zile`],
+    ["Vizite",nf(sum("visits")),`în ultimele ${days} zile`]
+  ].map(([l,v,s])=>`<div class="stat-c"><div class="stat-lbl">${l}</div><div class="stat-val">${v}</div><div style="font-size:10px;color:var(--text2);margin-top:2px">${s}</div></div>`).join("");
+
+  // ── carduri pe profesor ──
+  const cards=T.map(t=>`<div style="${box};margin-bottom:0;border-top:3px solid ${t.c}">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+      <div style="width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:${t.c};color:#1a1200;flex:none">${escT((t.name||"?").trim()[0]||"?").toUpperCase()}</div>
+      <div style="min-width:0"><div style="font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escT(t.name)}</div><div style="font-size:11px;color:var(--text2)">🎹 ${t.piano||0} pian · 🎸 ${t.guitar||0} chitară</div></div>
+      <span style="margin-left:auto;font-size:10px;font-weight:700;padding:3px 8px;border-radius:20px;background:var(--surface3);color:var(--text2);white-space:nowrap">${t.role==="admin"?"Administrator":t.active?"Profesor":"Dezactivat"}</span>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div style="${kc}"><b style="font-size:19px">${t.students||0}</b><span style="${ks}">elevi activi${t.new_students?` · <b style="font-size:11px;color:#7ee2a0">+${t.new_students}</b> noi`:""}</span></div>
+      <div style="${kc}"><b style="font-size:19px">${t.active_students||0}</b><span style="${ks}">conectați în ${days} zile (${pct(t.active_students,t.students)}%)</span>${bar(pct(t.active_students,t.students),t.c)}</div>
+      <div style="${kc}"><b style="font-size:19px">${nf(t.visits)}</b><span style="${ks}">vizite · ${t.active_students?Math.round(t.visits/t.active_students):0} / elev</span></div>
+      <div style="${kc}"><b style="font-size:19px">${t.pwa||0}</b><span style="${ks}">au aplicația instalată (${pct(t.pwa,t.students)}%)</span>${bar(pct(t.pwa,t.students),t.c)}</div>
+      <div style="${kc}"><b style="font-size:19px">${nf(t.games)}</b><span style="${ks}">jocuri jucate</span></div>
+      <div style="${kc}"><b style="font-size:19px">${nf(t.recordings)}</b><span style="${ks}">înregistrări trimise</span></div>
+    </div>
+    <div style="margin-top:12px"><div style="font-size:10.5px;color:var(--text2);margin-bottom:4px;display:flex;justify-content:space-between"><span>Vizite pe zi</span><span>max ${Math.max(0,...t.per_day)}</span></div>${spark(t.per_day,t.c)}</div>
+  </div>`).join("");
+
+  // ── grafic comun ──
+  const w=900,h=190,mx=Math.max(1,...T.flatMap(t=>t.per_day));
+  const n=Math.max(2,...T.map(t=>t.per_day.length));
+  const lines=T.map(t=>t.per_day.length<2?"":`<polyline points="${t.per_day.map((v,j)=>`${(j/(n-1)*w).toFixed(1)},${(h-14-v/mx*(h-30)).toFixed(1)}`).join(" ")}" fill="none" stroke="${t.c}" stroke-width="2.2" stroke-linejoin="round"/>`).join("");
+  const grid=[0,.5,1].map(f=>`<line x1="0" x2="${w}" y1="${(h-14-f*(h-30)).toFixed(1)}" y2="${(h-14-f*(h-30)).toFixed(1)}" stroke="#3a3a3a"/><text x="4" y="${(h-18-f*(h-30)).toFixed(1)}" font-size="10" fill="#7a7a7a">${Math.round(mx*f)}</text>`).join("");
+  const now=new Date();
+  const lab=[0,Math.floor((n-1)/2),n-1].map(j=>{const d=new Date(now);d.setDate(d.getDate()-(n-1-j));return `<text x="${(j/(n-1)*w).toFixed(1)}" y="${h}" font-size="10" fill="#7a7a7a" text-anchor="${j===0?"start":j===n-1?"end":"middle"}">${String(d.getDate()).padStart(2,"0")}.${String(d.getMonth()+1).padStart(2,"0")}</text>`;}).join("");
+  const leg=T.map(t=>`<span style="display:flex;align-items:center;gap:5px"><i style="width:10px;height:10px;border-radius:3px;display:block;background:${t.c}"></i>${escT(t.name)}</span>`).join("");
+
+  // ── tabel comparație ──
+  const th="font-size:10.5px;color:var(--text2);font-weight:600;text-align:right;padding:6px;border-bottom:1px solid var(--border);white-space:nowrap";
+  const td="padding:9px 6px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap";
+  const dot=c=>`<span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle;background:${c}"></span>`;
+  const tbl=`<table style="width:100%;border-collapse:collapse;font-size:12.5px"><tr><th style="${th};text-align:left">Profesor</th><th style="${th}">Elevi</th><th style="${th}">Noi</th><th style="${th}">Conectați</th><th style="${th}">Vizite / elev</th><th style="${th}">Aplicație</th><th style="${th}">Jocuri / elev</th><th style="${th}">Înregistrări / elev</th></tr>`+
+    T.map(t=>`<tr><td style="${td};text-align:left">${dot(t.c)}${escT(t.name)}</td><td style="${td}">${t.students||0}</td><td style="${td}">+${t.new_students||0}</td><td style="${td}">${pct(t.active_students,t.students)}%</td><td style="${td}">${t.active_students?Math.round(t.visits/t.active_students):0}</td><td style="${td}">${pct(t.pwa,t.students)}%</td><td style="${td}">${t.students?Math.round(t.games/t.students):0}</td><td style="${td}">${t.students?(t.recordings/t.students).toFixed(1).replace(".",","):"0"}</td></tr>`).join("")+`</table>`;
+
+  // ── ore ──
+  const hours=T.map(t=>{const m=Math.max(1,...t.per_hour);const pk=t.per_hour.indexOf(Math.max(...t.per_hour));
+    return `<div style="margin-bottom:12px"><div style="font-size:12px;font-weight:600;margin-bottom:4px">${dot(t.c)}${escT(t.name)}${t.visits?` <span style="color:var(--text2);font-weight:400">· cele mai multe la ${String(pk).padStart(2,"0")}:00</span>`:""}</div>
+      <div style="display:flex;gap:2px;align-items:flex-end;height:60px">${t.per_hour.map((v,hh)=>`<div title="${String(hh).padStart(2,"0")}:00 · ${v} vizite" style="flex:1;border-radius:2px 2px 0 0;height:${Math.max(2,v/m*100)}%;background:${t.c}"></div>`).join("")}</div></div>`;}).join("");
+
+  return wrap(`
+    <div style="display:flex;gap:6px;margin:0 0 16px">${per}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px">${tot}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;margin-bottom:14px">${cards}</div>
+    <div style="${box}">
+      <div class="sec-title" style="margin-bottom:2px">📈 Vizite pe zi — toți profesorii</div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:14px">Câte intrări în aplicație au avut elevii fiecărui profesor · ultimele ${days} zile</div>
+      <svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" style="display:block">${grid}${lines}${lab}</svg>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--text2);margin-top:10px">${leg}</div>
+    </div>
+    <div style="${box}">
+      <div class="sec-title" style="margin-bottom:2px">⚖️ Comparație</div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:14px">Procentele sunt din elevii activi ai fiecărui profesor</div>
+      <div style="overflow-x:auto">${tbl}</div>
+    </div>
+    <div style="${box}">
+      <div class="sec-title" style="margin-bottom:2px">🕐 Când intră elevii</div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:14px">Vizite pe ore, pe profesor · ultimele ${days} zile</div>
+      ${hours}
+      <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--muted)"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+    </div>`);
 }
 
 // ══════════════════════════════════════════════════════
