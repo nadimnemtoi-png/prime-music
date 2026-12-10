@@ -11516,7 +11516,55 @@ function shopRender(){
     const btn=k==="double_xp"&&act?`<button class="shop-buy act" disabled>Activ<br>${dxpLeftTxt()}</button>`
       :k==="double_xp"&&spinDx?`<button class="shop-buy" disabled>Mâine</button>`
       :`<button class="shop-buy" ${coins<it.price?"disabled":`data-h=${__HT} data-onclick="shopAsk('${k}')"`}>🪙 ${it.price}</button>`;
-    return `<div class="shop-item shop-${it.cls}">${it.tag?`<span class="shop-tag">${it.tag}</span>`:""}<div class="shop-ic">${it.icon}</div><div style="min-width:0"><div class="shop-nm">${it.name}</div><div class="shop-ds">${it.desc}</div><div class="shop-own">${own}</div></div>${btn}</div>`; }).join("");
+    return `<div class="shop-item shop-${it.cls}">${it.tag?`<span class="shop-tag">${it.tag}</span>`:""}<div class="shop-ic">${it.icon}</div><div style="min-width:0"><div class="shop-nm">${it.name}</div><div class="shop-ds">${it.desc}</div><div class="shop-own">${own}</div></div>${btn}</div>`; }).join("")+shopLuxHTML(coins);
+}
+// ── Avatare 💎 Lux în Shop ──
+function paLuxCss(){
+  if(document.getElementById("pa-lux-css")) return;
+  const st=document.createElement("style"); st.id="pa-lux-css";
+  st.textContent=`.shop-lux{margin:22px 0 6px}.shop-lux-h{display:flex;align-items:baseline;gap:8px;margin:0 2px 10px}.shop-lux-h b{font-size:17px;background:linear-gradient(90deg,#fff3b0,#ffcf40,#d49b12);-webkit-background-clip:text;background-clip:text;color:transparent}.shop-lux-h span{font-size:12px;color:var(--muted)}
+.shop-lux-g{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.shop-lux-c{position:relative;border-radius:18px;padding:12px 10px 10px;text-align:center;background:linear-gradient(160deg,#2a2216,#151210);border:1.5px solid #8a6a1c;overflow:hidden}
+.shop-lux-c .av{width:84px;height:84px;margin:0 auto;border-radius:20px;overflow:hidden;box-shadow:0 6px 18px rgba(255,207,64,.22)}.shop-lux-c .av svg{width:100%;height:100%;display:block}
+.shop-lux-c .nm{font-weight:800;font-size:13.5px;margin-top:8px;color:#ffe08a}.shop-lux-c .ds{font-size:10.5px;color:#bdb39a;line-height:1.3;margin-top:2px;min-height:27px}
+.shop-lux-c .shop-buy{margin:8px auto 0;display:block;width:100%}.shop-lux-c .owned{margin-top:8px;font-size:12px;font-weight:800;color:#7ee2a0;padding:9px 0}
+.shop-lux-c .lim{position:absolute;top:8px;left:-26px;transform:rotate(-35deg);background:#c62828;color:#fff;font:800 8px var(--body);letter-spacing:1px;padding:2px 28px}
+.soc-avsec{font-size:13px;font-weight:800;margin:4px 2px 8px;color:#ffcf40}.soc-avhint{font-size:12px;color:var(--muted);text-align:center;margin:-2px 0 12px}`;
+  document.head.appendChild(st);
+}
+function shopLuxHTML(coins){
+  paLuxCss();
+  const own=paLuxOwned(), season=paLuxSeason();
+  const list=PA_LUX.filter(a=>!a.season||season||own.includes(a.k));
+  return `<div class="shop-lux"><div class="shop-lux-h"><b>💎 Avatare Lux</b><span>rămân ale tale pentru totdeauna</span></div><div class="shop-lux-g">${list.map(a=>{
+    const has=own.includes(a.k);
+    const btn=has?`<div class="owned">✓ Al tău</div>`:`<button class="shop-buy" ${coins<PA_LUX_PRICE?"disabled":`data-h=${__HT} data-onclick="shopAskAv('${a.k}')"`}>🪙 ${PA_LUX_PRICE}</button>`;
+    return `<div class="shop-lux-c">${a.season&&!has?`<span class="lim">LIMITAT</span>`:""}<div class="av">${paAvatar(a.k)}</div><div class="nm">${a.n}</div><div class="ds">${a.d}</div>${btn}</div>`; }).join("")}</div></div>`;
+}
+function shopAskAv(k){
+  const a=PA[k], sh=document.getElementById("shopSheet"); if(!a||!a.lux||!sh) return;
+  sh.innerHTML=`<div class="shop-sb"><div style="width:110px;height:110px;margin:0 auto 10px;border-radius:26px;overflow:hidden">${paAvatar(k)}</div><h3>Cumperi avatarul „${a.n}”?</h3><p>Costă ${PA_LUX_PRICE} de monede. După ce îl cumperi, îl alegi la <b>Prieteni › avatarul tău</b>.${a.season?" Se vinde doar în decembrie și ianuarie.":""}</p>
+    <div class="shop-row"><button class="shop-no" data-h=${__HT} data-onclick="shopSheetClose()">Nu acum</button><button class="shop-yes" id="shopYes" data-h=${__HT} data-onclick="shopBuyAv('${k}')">Cumpără</button></div></div>`;
+  sh.classList.add("on");
+}
+async function shopBuyAv(k){
+  const a=PA[k], s=window._elevStudent; if(!a||!s) return;
+  const yes=document.getElementById("shopYes"); if(yes){ if(yes.disabled) return; yes.disabled=true; yes.textContent="…"; }
+  try{
+    const d=await socRpc("lux_avatar_buy",{p_key:k});
+    shopSheetClose();
+    if(d&&typeof d.coins==="number") s.coins=d.coins;
+    if(d&&Array.isArray(d.owned)) s.lux_avatars=d.owned;
+    if(!d||!d.ok){ toast(d&&d.msg==="Fonduri insuficiente"?"Nu ai destule monede":d&&d.msg==="Îl ai deja"?"Îl ai deja 😊":d&&d.msg==="Doar în decembrie și ianuarie"?"Se vinde doar în decembrie și ianuarie":"Nu s-a putut cumpăra. Încearcă din nou.","err"); shopRender(); return; }
+    try{ playCoinSound(); }catch(e){}
+    const pc=document.getElementById("pcCoin"); if(pc) pc.textContent="🪙 "+s.coins;
+    const pop=document.getElementById("shopPop");
+    if(pop){ pop.innerHTML=`<div class="shop-pbig" style="width:120px;height:120px;border-radius:28px;overflow:hidden">${paAvatar(k)}</div><div class="shop-pt">${a.n} e al tău!</div>`+Array.from({length:12},(_,i)=>{ const ang=i/12*Math.PI*2; return `<div class="shop-sp" style="--x:${Math.round(Math.cos(ang)*140)}px;--y:${Math.round(Math.sin(ang)*140)}px">${i%3?"✨":"💎"}</div>`; }).join("");
+      pop.classList.add("on"); setTimeout(()=>pop.classList.remove("on"),1500); }
+    const cc=document.getElementById("shopCoins"); if(cc){ cc.classList.remove("bump"); void cc.offsetWidth; cc.classList.add("bump"); }
+    toast("Îl găsești la Prieteni › avatarul tău 💎","ok");
+    shopRender();
+  }catch(e){ shopSheetClose(); toast("Nu s-a putut cumpăra. Verifică internetul.","err"); }
 }
 function shopAsk(k){
   const it=SHOP_ITEMS[k], sh=document.getElementById("shopSheet"); if(!it||!sh) return;
@@ -11884,7 +11932,7 @@ function paSVG(o){
   const eyes=`<g><ellipse cx="${PAX(34)}" cy="${PAY(31)}" rx="8.7" ry="9.9" fill="#fff"/><ellipse cx="${PAX(68)}" cy="${PAY(31)}" rx="8.7" ry="9.9" fill="#fff"/><circle cx="${PAX(37)}" cy="${PAY(32)}" r="5" fill="#333"/><circle cx="${PAX(71)}" cy="${PAY(31)}" r="5" fill="#333"/><circle cx="${PAX(39)}" cy="${PAY(29)}" r="1.6" fill="#fff"/><circle cx="${PAX(73)}" cy="${PAY(28)}" r="1.6" fill="#fff"/></g>`;
   return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="${id}"><rect width="100" height="100" rx="22"/></clipPath>
    <linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${o.bg[0]}"/><stop offset="1" stop-color="${o.bg[1]}"/></linearGradient></defs>
-   <g clip-path="url(#${id})"><rect width="100" height="100" fill="url(#${id}g)"/>${o.scene||""}${o.back||""}${body}${logo}${o.mid||""}${eyes}${o.front||""}${o.top||""}</g></svg>`;
+   <g clip-path="url(#${id})"><rect width="100" height="100" fill="url(#${id}g)"/>${o.scene||""}${o.back||""}${body}${logo}${o.mid||""}${eyes}${o.front||""}${o.top||""}${o.lux?`<rect x="1.6" y="1.6" width="96.8" height="96.8" rx="21" fill="none" stroke="#ffcf40" stroke-width="3.2"/>`:""}</g></svg>`;
 }
 const paNotes=(c,a)=>a.map(([x,y,s])=>`<text x="${x}" y="${y}" font-size="${s}" fill="${c}" font-family="serif">♪</text>`).join("");
 const paStars=(n,seed)=>{let s="",r=seed;for(let i=0;i<n;i++){r=(r*9301+49297)%233280;const x=r/233280*100;r=(r*9301+49297)%233280;const y=r/233280*60;s+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${i%3?0.7:1.2}" fill="#fff" opacity=".85"/>`;}return s;};
@@ -11970,7 +12018,100 @@ const PA_LIST=[
   front:`<g transform="translate(50 92)"><ellipse rx="22" ry="12" fill="#e53935"/><ellipse rx="17" ry="8.5" fill="#fafafa"/><text x="0" y="3" font-size="7.5" font-weight="900" fill="#e53935" text-anchor="middle">PRIME</text></g><g transform="translate(78 82)"><rect x="-8" y="-3" width="16" height="9" fill="#c62828"/><ellipse cx="0" cy="-3" rx="8" ry="2.6" fill="#eceff1"/></g>`,
   top:`<line x1="32" y1="36" x2="18" y2="16" stroke="#d7ccc8" stroke-width="2.4" stroke-linecap="round"/><line x1="68" y1="36" x2="82" y2="16" stroke="#d7ccc8" stroke-width="2.4" stroke-linecap="round"/><circle cx="18" cy="16" r="1.8" fill="#d7ccc8"/><circle cx="82" cy="16" r="1.8" fill="#d7ccc8"/>`}
 ];
-const PA={}; PA_LIST.forEach(a=>PA[a.k]=a);
+const paGold=(id)=>`<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".35" stop-color="#ffcf40"/><stop offset=".6" stop-color="#d49b12"/><stop offset="1" stop-color="#fff0a0"/></linearGradient>`;
+const paSpark=(x,y,s,c="#fff")=>`<path d="M${x} ${y-s} L${x+s*.25} ${y-s*.25} L${x+s} ${y} L${x+s*.25} ${y+s*.25} L${x} ${y+s} L${x-s*.25} ${y+s*.25} L${x-s} ${y} L${x-s*.25} ${y-s*.25}Z" fill="${c}"/>`;
+// ── Avatare 💎 Lux: se cumpără din Shop cu 50 de monede (lux_avatar_buy) și apoi apar la „Alege-ți avatarul”.
+// Crăciun de aur și Revelion VIP se vând doar în decembrie și ianuarie (season:1). Prețul e și pe server.
+const PA_LUX_PRICE=50;
+const PA_LUX=[
+  {k:"lux_milionar",lux:1,n:"Milionar",d:"joben, monoclu, baston de aur, ploaie de monede",body:"#1a1a1a",bg:["#2b2b2b","#000"],
+  scene:`<defs>${paGold("gm1")}</defs>${[[10,14],[22,6],[84,12],[92,30],[8,40],[90,52],[14,64]].map(([x,y],i)=>`<g transform="translate(${x} ${y}) rotate(${i*23})"><ellipse rx="4.2" ry="4.2" fill="url(#gm1)" stroke="#a87808" stroke-width=".6"/><text y="1.6" font-size="4.5" font-weight="900" fill="#a87808" text-anchor="middle" font-family="sans-serif">$</text></g>`).join("")}`,
+  front:`<path d="M41 87 50 73 59 87Z" fill="#fff"/><path d="M45 74 50 77 45 80Z M55 74 50 77 55 80Z" fill="#ffcf40"/><circle cx="61.2" cy="49.2" r="8" fill="none" stroke="#ffcf40" stroke-width="1.8"/><path d="M69 51 Q74 62 70 74" stroke="#ffcf40" stroke-width="1" fill="none"/><g transform="translate(83 60)"><rect x="-1.4" y="0" width="2.8" height="40" fill="#1a1a1a"/><circle r="4" fill="url(#gm1)"/></g>`,
+  top:`<rect x="30" y="10" width="40" height="22" rx="1.5" fill="#111"/><rect x="30" y="25" width="40" height="5" fill="#ffcf40"/><ellipse cx="50" cy="33" rx="30" ry="4" fill="#111"/>`},
+ {k:"lux_rockstar",lux:1,n:"Rockstar de aur",d:"chitară electrică de aur, ochelari, scenă cu lumini",body:"#1a1a1a",bg:["#5e2989","#120621"],
+  scene:`<defs>${paGold("gr1")}</defs>${[["#ffcf40",-20],["#fff",0],["#ffcf40",20]].map(([c,r])=>`<path d="M50 -4 L${50+Math.tan(r*Math.PI/180)*100-7} 100 L${50+Math.tan(r*Math.PI/180)*100+7} 100Z" fill="${c}" opacity=".12"/>`).join("")}${[[12,20],[88,22],[10,58]].map(([x,y])=>paSpark(x,y,3,"#ffcf40")).join("")}<g fill="#2a1046">${[6,14,86,94].map((x,i)=>`<rect x="${x-3}" y="${100-(14+(i%2)*6)}" width="6" height="${14+(i%2)*6}"/>`).join("")}</g>`,
+  front:`<rect x="27" y="42" width="20" height="13" rx="5" fill="#111" stroke="#ffcf40" stroke-width="1.6"/><rect x="53" y="42" width="20" height="13" rx="5" fill="#111" stroke="#ffcf40" stroke-width="1.6"/><path d="M47 47 H53" stroke="#ffcf40" stroke-width="1.6"/><path d="M30 45 L36 45" stroke="#fff" stroke-width="1.4" opacity=".6"/>
+   <g transform="translate(56 82) rotate(-32)">
+     <path d="M-17 -7 Q-21 -12 -15 -13 Q-9 -13 -6 -8 Q-2 -11 2 -10 Q6 -14 9 -11 Q11 -8 8 -4 Q12 0 8 4 Q11 8 9 11 Q6 14 2 10 Q-2 11 -6 8 Q-9 13 -15 13 Q-21 12 -17 7 Q-20 0 -17 -7Z" fill="url(#gr1)" stroke="#8a6206" stroke-width=".7"/>
+     <path d="M-12 -6 Q-4 -9 3 -5 Q6 0 3 5 Q-4 9 -12 6 Q-14 0 -12 -6Z" fill="#111"/>
+     <rect x="-9" y="-4.5" width="2.4" height="9" rx=".6" fill="#e0e0e0"/><rect x="-4" y="-4.5" width="2.4" height="9" rx=".6" fill="#e0e0e0"/><rect x="1" y="-4.5" width="2.4" height="9" rx=".6" fill="#e0e0e0"/>
+     <rect x="-15" y="-2" width="3" height="4" fill="#bdbdbd"/>
+     <circle cx="-1" cy="8" r="1.2" fill="#ffcf40"/><circle cx="3" cy="8" r="1.2" fill="#ffcf40"/>
+     <rect x="9" y="-1.6" width="30" height="3.2" fill="#6d4c1f"/>
+     ${[13,18,23,28,33].map(x=>`<line x1="${x}" y1="-1.6" x2="${x}" y2="1.6" stroke="#ddd" stroke-width=".4"/>`).join("")}
+     <path d="M39 -3.4 L47 -4.6 Q49 -2 47 1.2 L39 3.4Z" fill="#111" stroke="#ffcf40" stroke-width=".6"/>
+     ${[40.5,43,45.5].map(x=>`<circle cx="${x}" cy="-4.6" r=".9" fill="#ffcf40"/><circle cx="${x}" cy="3.2" r=".9" fill="#ffcf40"/>`).join("")}
+     <path d="M-6 -1 L44 -1 M-6 1 L44 1" stroke="#f5f5f5" stroke-width=".25"/>
+   </g>`,
+  top:`<path d="M26 34 Q30 20 42 22 Q46 14 56 20 Q68 16 74 34Z" fill="#111"/>`},
+ {k:"lux_f1",lux:1,n:"Pilot de Formula 1",d:"cască cu vizieră, monopost F1, steag în carouri",body:"#d32f2f",bg:["#1d1d1d","#060606"],
+  scene:`<g opacity=".9">${Array.from({length:6},(_,i)=>Array.from({length:3},(_,j)=>`<rect x="${74+i*4}" y="${6+j*4}" width="4" height="4" fill="${(i+j)%2?"#fff":"#111"}"/>`).join("")).join("")}<line x1="74" y1="6" x2="74" y2="34" stroke="#bbb" stroke-width="1"/></g>
+   ${[24,34,44].map((y,i)=>`<line x1="0" y1="${y}" x2="${16-i*3}" y2="${y}" stroke="#ffcf40" stroke-width="1" opacity=".4"/>`).join("")}
+   <g>${Array.from({length:12},(_,i)=>`<rect x="${i*9}" y="95" width="9" height="5" fill="${i%2?"#fff":"#d32f2f"}"/>`).join("")}</g>
+`,
+  front:`<rect x="22.7" y="68" width="54.6" height="4" fill="#fff"/><rect x="22.7" y="72" width="54.6" height="1.6" fill="#ffcf40"/><rect x="58" y="76" width="14" height="8" rx="1.4" fill="#fff"/><text x="65" y="82.6" font-size="7" font-weight="900" fill="#d32f2f" text-anchor="middle" font-family="DM Sans,sans-serif">1</text><rect x="28" y="77" width="16" height="3" rx="1" fill="#ffcf40"/><g transform="translate(29 91)">
+     <path d="M0 2 H6 L8 -1 H14 Q16 -5 22 -5 L26 -5 L30 -2 H40 L42 2 Z" fill="#d32f2f"/>
+     <path d="M17 -5 Q20 -9 24 -5Z" fill="#111"/>
+     <rect x="-1" y="-1" width="7" height="2" fill="#111"/><rect x="38" y="-7" width="2" height="6" fill="#111"/><rect x="36" y="-8" width="7" height="2" fill="#111"/>
+     <circle cx="9" cy="3" r="3.6" fill="#111"/><circle cx="9" cy="3" r="1.4" fill="#ffcf40"/><circle cx="33" cy="3" r="4" fill="#111"/><circle cx="33" cy="3" r="1.5" fill="#ffcf40"/>
+     <rect x="20" y="-2" width="8" height="1.6" fill="#ffcf40"/>
+   </g>`,
+  top:`<path d="M19 60 Q16 14 50 13 Q84 14 81 60 L81 39 Q50 33 19 39Z" fill="#fafafa"/><path d="M19 39 Q50 33 81 39 L81 60 L76 60 L76 43 Q50 37 24 43 L24 60 L19 60Z" fill="#fafafa"/>
+   <path d="M24 43 Q50 37 76 43 L76 57 Q50 62 24 57Z" fill="rgba(30,30,40,.28)" stroke="#111" stroke-width="1.6"/>
+   <path d="M28 45 Q40 41 52 42" stroke="#fff" stroke-width="1.6" opacity=".5" fill="none"/>
+   <path d="M22 30 Q50 18 78 30" stroke="#d32f2f" stroke-width="5" fill="none"/><path d="M22 34 Q50 22 78 34" stroke="#ffcf40" stroke-width="1.6" fill="none"/>
+   <rect x="46" y="14" width="8" height="5" rx="1.5" fill="#111"/>`},
+ {k:"lux_imparat",lux:1,n:"Împărat",d:"coroană imperială, lanț de aur cu rubin, sală a tronului",body:"#14245c",bg:["#1a1206","#050302"],logo:"#ffcf40",
+  scene:`<defs>${paGold("gk1")}<radialGradient id="gk2" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#ffcf40" stop-opacity=".45"/><stop offset="1" stop-color="#ffcf40" stop-opacity="0"/></radialGradient></defs>
+   <rect width="100" height="100" fill="url(#gk2)"/>
+   ${Array.from({length:16},(_,i)=>{const a=(i*22.5)*Math.PI/180;return `<path d="M50 44 L${50+Math.cos(a)*80} ${44+Math.sin(a)*80} L${50+Math.cos(a+.12)*80} ${44+Math.sin(a+.12)*80}Z" fill="#ffcf40" opacity=".08"/>`}).join("")}
+   ${[6,94].map(x=>`<rect x="${x-4}" y="0" width="8" height="100" fill="url(#gk1)" opacity=".85"/>${[14,40,66,92].map(y=>`<rect x="${x-5}" y="${y}" width="10" height="2" fill="#8a6206"/>`).join("")}`).join("")}
+   <path d="M38 100 L44 74 H56 L62 100Z" fill="#b71c1c"/><path d="M40 100 L45 76 H55 L60 100" stroke="#ffcf40" stroke-width=".8" fill="none"/>`,
+  mid:`<path d="M22.7 60 Q50 72 77.3 60" stroke="url(#gk1)" stroke-width="2.4" fill="none"/>`,
+  front:`<g transform="translate(50 74)"><circle r="6.4" fill="url(#gk1)" stroke="#8a6206" stroke-width=".8"/><path d="M0 -4.2 L3.6 0 L0 4.2 L-3.6 0Z" fill="#d50000" stroke="#ffcdd2" stroke-width=".5"/></g>
+   ${[[30,66],[38,69.5],[62,69.5],[70,66]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.7" fill="url(#gk1)"/>`).join("")}
+   <g transform="translate(16 80)"><circle r="6.5" fill="url(#gk1)" stroke="#8a6206" stroke-width=".8"/><path d="M-6.5 0 H6.5 M0 -6.5 V0" stroke="#8a6206" stroke-width=".9"/><rect x="-1" y="-12" width="2" height="6" fill="#ffcf40"/><rect x="-3" y="-10" width="6" height="2" fill="#ffcf40"/></g>`,
+  top:`<path d="M28 37 Q26 18 50 13 Q74 18 72 37Z" fill="#c62828"/>
+   <path d="M28 37 Q30 18 50 14" stroke="url(#gk1)" stroke-width="3.4" fill="none"/><path d="M72 37 Q70 18 50 14" stroke="url(#gk1)" stroke-width="3.4" fill="none"/><path d="M50 14 V37" stroke="url(#gk1)" stroke-width="3.4"/>
+   ${[[33,24],[38,18],[44,15],[56,15],[62,18],[67,24],[50,22],[50,29]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.1" fill="#fff6c8"/>`).join("")}
+   <g transform="translate(50 9)"><circle r="3.6" fill="url(#gk1)"/><rect x="-.9" y="-9" width="1.8" height="6" fill="#ffcf40"/><rect x="-2.8" y="-7.5" width="5.6" height="1.8" fill="#ffcf40"/></g>
+   <rect x="25" y="34" width="50" height="7" rx="2" fill="url(#gk1)" stroke="#8a6206" stroke-width=".8"/>
+   ${[[31,"#1e88e5"],[40,"#d50000"],[50,"#2e7d32"],[60,"#d50000"],[69,"#1e88e5"]].map(([x,c])=>`<rect x="${x-2}" y="35.6" width="4" height="3.8" rx="1" fill="${c}" stroke="#fff6c8" stroke-width=".4"/>`).join("")}
+   ${paSpark(76,12,2.6,"#fff")}${paSpark(24,20,2,"#fff")}`},
+ {k:"lux_agent",lux:1,n:"Agent secret",d:"smoching, ochelari oglindă, cască în ureche, raze laser",body:"#33373e",bg:["#1c2433","#05070c"],
+  scene:`${[[-10,20,110,70],[-10,60,110,10],[20,-5,80,105],[-5,90,105,30]].map(([x1,y1,x2,y2])=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ff1744" stroke-width=".9" opacity=".7"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ff1744" stroke-width="3" opacity=".15"/>`).join("")}<g transform="translate(84 24)"><circle r="9" fill="#1e2a40" stroke="#ffcf40" stroke-width="1.4"/><circle r="6" fill="none" stroke="#ffcf40" stroke-width=".6"/>${[0,60,120,180,240,300].map(a=>`<rect x="-.6" y="-9" width="1.2" height="2.4" fill="#ffcf40" transform="rotate(${a})"/>`).join("")}<circle r="1.4" fill="#ffcf40"/></g>`,
+  mid:`<path d="M22.7 60 L40 87 H22.7Z M77.3 60 L60 87 H77.3Z" fill="#000"/>`,
+  front:`<path d="M40 87 50 70 60 87Z" fill="#fff"/><path d="M43 72 50 75.5 43 79Z M57 72 50 75.5 57 79Z" fill="#111"/><circle cx="50" cy="75.5" r="1.6" fill="#ffcf40"/>
+   <defs><linearGradient id="ga1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#90caf9"/><stop offset=".45" stop-color="#1a237e"/><stop offset="1" stop-color="#0d0d0d"/></linearGradient></defs><path d="M26 44 H48 L46 53 Q37 56 28 53Z" fill="url(#ga1)" stroke="#cfd8dc" stroke-width="1"/><path d="M52 44 H74 L72 53 Q63 56 54 53Z" fill="url(#ga1)" stroke="#cfd8dc" stroke-width="1"/><path d="M48 46 H52" stroke="#cfd8dc" stroke-width="1.4"/><path d="M29 46.5 L35 46.5 M55 46.5 L61 46.5" stroke="#fff" stroke-width="1.2" opacity=".7"/>
+   <path d="M76 52 Q82 58 78 70" stroke="#9e9e9e" stroke-width=".9" fill="none"/><circle cx="77" cy="51" r="2" fill="#424242"/>
+   <rect x="64" y="66" width="7" height="2.2" rx="1" fill="#fff"/>`},
+ {k:"lux_faraon",lux:1,n:"Faraon",d:"coif nemes albastru-auriu, guler de aur, piramide la apus",body:"#c68642",bg:["#ffb74d","#d84315"],logo:"#ffcf40",
+  scene:`<circle cx="74" cy="26" r="11" fill="#fff3c4" opacity=".9"/><g fill="#a0522d" opacity=".85"><path d="M-6 100 L18 64 L42 100Z"/><path d="M60 100 L84 58 L108 100Z"/></g><g fill="#8b4513" opacity=".6"><path d="M18 64 L42 100 L28 100Z"/><path d="M84 58 L108 100 L92 100Z"/></g><rect y="94" width="100" height="6" fill="#e6b06a"/>`,
+  back:`<path d="M20 34 Q16 60 14 80 L26 80 L24 50Z M80 34 Q84 60 86 80 L74 80 L76 50Z" fill="#1e3a8a"/>${[44,50,56,62,68,74].map(y=>`<path d="M${15+(y-44)*.05} ${y} L25 ${y-1.6} M${85-(y-44)*.05} ${y} L75 ${y-1.6}" stroke="#ffcf40" stroke-width="2"/>`).join("")}`,
+  front:`<path d="M24 64 Q50 80 76 64 L77.3 74 Q50 92 22.7 74Z" fill="#ffcf40" stroke="#a87808" stroke-width=".6"/><path d="M27 68 Q50 82 73 68" stroke="#1e3a8a" stroke-width="2" fill="none"/><path d="M25 72 Q50 87 75 72" stroke="#c62828" stroke-width="1.6" fill="none"/>${[34,42,50,58,66].map(x=>`<circle cx="${x}" cy="${x===50?80:x===42||x===58?78.4:74.6}" r="1.2" fill="#1e3a8a"/>`).join("")}
+   <path d="M32 52 Q36 55 34 58 M68 52 Q64 55 66 58" stroke="#111" stroke-width="1.2" fill="none"/>`,
+  top:`<path d="M20 44 Q20 18 50 16 Q80 18 80 44 L76 44 Q74 30 50 29 Q26 30 24 44Z" fill="#ffcf40"/>${[20,23,26].map(y=>`<path d="M${22+(y-20)*.2} ${y+8} Q50 ${y-6} ${78-(y-20)*.2} ${y+8}" stroke="#1e3a8a" stroke-width="2" fill="none"/>`).join("")}<rect x="24" y="34" width="52" height="5" rx="1.5" fill="#ffcf40" stroke="#a87808" stroke-width=".6"/>
+   <g transform="translate(50 22)"><path d="M0 -8 Q4 -6 3 -1 Q2 2 0 3 Q-2 2 -3 -1 Q-4 -6 0 -8Z" fill="#ffcf40" stroke="#a87808" stroke-width=".6"/><circle cx="0" cy="-4" r="1" fill="#c62828"/></g>`},
+ {k:"lux_craciun",lux:1,season:1,n:"Crăciun de aur",d:"căciulă de catifea cu stea de aur, globuri aurii, brad cu luminițe",body:"#b71c1c",bg:["#0f3d2a","#03140c"],
+  scene:`<defs>${paGold("gx1")}</defs><g transform="translate(84 12)"><path d="M0 0 L-14 34 H14Z" fill="#1b5e20"/><path d="M0 14 L-17 54 H17Z" fill="#2e7d32"/>${[[-4,22],[5,30],[-8,42],[7,47],[0,38]].map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="1.6" fill="${i%2?"#ffcf40":"#fff6c8"}"/>`).join("")}${paSpark(0,-2,4,"#ffcf40")}</g>
+   ${[[10,16],[18,8],[6,34]].map(([x,y])=>`<line x1="${x}" y1="0" x2="${x}" y2="${y-4}" stroke="#ffcf40" stroke-width=".5"/><circle cx="${x}" cy="${y}" r="4.2" fill="url(#gx1)"/><rect x="${x-1.4}" y="${y-5.4}" width="2.8" height="1.8" fill="#a87808"/>`).join("")}
+   ${Array.from({length:14},(_,i)=>`<circle cx="${(i*37+11)%100}" cy="${(i*53+29)%100}" r="${i%3?0.8:1.3}" fill="#fff" opacity=".7"/>`).join("")}`,
+  front:`<rect x="22.7" y="72" width="54.6" height="6" fill="#1a1a1a"/><rect x="46" y="71" width="8" height="8" rx="1" fill="url(#gx1)" stroke="#a87808" stroke-width=".6"/>
+   <g transform="translate(20 88)"><rect x="-9" y="-7" width="18" height="14" fill="#fafafa"/><rect x="-1.6" y="-7" width="3.2" height="14" fill="#ffcf40"/><rect x="-9" y="-1.6" width="18" height="3.2" fill="#ffcf40"/><path d="M0 -7 Q-6 -13 -7 -8 Q-6 -6 0 -7 Q6 -13 7 -8 Q6 -6 0 -7Z" fill="#ffcf40"/></g>`,
+  top:`<path d="M24 38 Q30 16 52 14 Q70 14 78 30 Q80 36 74 38Z" fill="#c62828"/><path d="M52 14 Q66 10 76 20" stroke="#c62828" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M40 22 Q56 16 70 24" stroke="#fff" stroke-width="1.6" opacity=".25" fill="none"/>
+   <rect x="21" y="34" width="58" height="8" rx="4" fill="#fafafa"/><rect x="21" y="34" width="58" height="2" fill="#ffcf40" opacity=".9"/>
+   ${paSpark(78,20,6,"url(#gx1)")}`},
+ {k:"lux_revelion",lux:1,season:1,n:"Revelion VIP",d:"joben cu sclipici, papion de aur, artificii și confetti",body:"#2a2a2a",bg:["#2b0a4a","#05010d"],
+  scene:`<defs>${paGold("gv1")}</defs>${[[18,22,"#ffcf40"],[82,18,"#ff4fa3"],[86,58,"#4fc3f7"]].map(([x,y,c])=>`<g transform="translate(${x} ${y})">${Array.from({length:12},(_,i)=>{const a=i*30*Math.PI/180;return `<line x1="${Math.cos(a)*3}" y1="${Math.sin(a)*3}" x2="${Math.cos(a)*11}" y2="${Math.sin(a)*11}" stroke="${c}" stroke-width="1.2" stroke-linecap="round"/><circle cx="${Math.cos(a)*13}" cy="${Math.sin(a)*13}" r=".9" fill="${c}"/>`}).join("")}</g>`).join("")}
+   ${Array.from({length:18},(_,i)=>`<rect x="${(i*41+7)%100}" y="${(i*29+40)%100}" width="2.4" height="1.2" fill="${["#ffcf40","#ff4fa3","#4fc3f7","#fff"][i%4]}" transform="rotate(${i*37} ${(i*41+7)%100} ${(i*29+40)%100})"/>`).join("")}`,
+  mid:`<path d="M22.7 60 L42 87 H22.7Z M77.3 60 L58 87 H77.3Z" fill="#111"/>`,
+  front:`<path d="M42 87 50 72 58 87Z" fill="#fff"/><path d="M41 72 50 76 41 80Z M59 72 50 76 59 80Z" fill="url(#gv1)" stroke="#a87808" stroke-width=".5"/><circle cx="50" cy="76" r="2" fill="url(#gv1)"/>
+   <g transform="translate(86 62) rotate(-20)"><path d="M0 0 L-12 6 L-12 -6Z" fill="url(#gv1)"/>${[[-14,-6],[-16,0],[-14,6]].map(([x,y],i)=>`<path d="M-12 ${y*.6} Q${x-2} ${y} ${x-6} ${y+2}" stroke="${["#ff4fa3","#4fc3f7","#ffcf40"][i]}" stroke-width="1.2" fill="none"/>`).join("")}</g><g transform="translate(50 93)"><rect x="-27" y="-9" width="54" height="15" rx="7.5" fill="#111" stroke="url(#gv1)" stroke-width="1.6"/><text x="0" y="3.6" font-size="13" font-weight="900" fill="url(#gv1)" text-anchor="middle" font-family="DM Sans,Inter,sans-serif" letter-spacing="1">2027</text></g>`,
+  top:`<rect x="31" y="9" width="38" height="24" rx="1.5" fill="#111"/>${Array.from({length:22},(_,i)=>`<circle cx="${33+(i*7)%34}" cy="${11+(i*5)%20}" r=".7" fill="#ffcf40" opacity=".9"/>`).join("")}<rect x="31" y="25" width="38" height="5" fill="url(#gv1)"/><ellipse cx="50" cy="33" rx="29" ry="4" fill="#111"/>${paSpark(66,12,3,"#fff")}`}
+];
+const PA={}; PA_LIST.forEach(a=>PA[a.k]=a); PA_LUX.forEach(a=>PA[a.k]=a);
+function paLuxSeason(){ const m=new Date().getMonth()+1; return m===12||m===1; }
+function paLuxOwned(){ const s=window._elevStudent; return (s&&Array.isArray(s.lux_avatars))?s.lux_avatars:[]; }
 const _paCache={};
 function paAvatar(k){ if(!PA[k]) return ""; return _paCache[k]||(_paCache[k]=paSVG(PA[k])); }
 
@@ -12104,6 +12245,9 @@ function socAvPick(){
   let lockTxt=""; if(locked){ const ms=t+7*864e5-now, d=Math.ceil(ms/864e5), h=Math.ceil(ms/36e5); lockTxt=ms>=864e5?`${d} ${d===1?"zi":"zile"}`:`${h} ${h===1?"oră":"ore"}`; }
   sh.innerHTML=`<div class="shop-sb soc-prof"><h3>Alege-ți avatarul</h3><div class="rs-d" style="margin-bottom:12px">Îl văd prietenii tăi în listă, în profil și la dueluri.${locked?"":" Îl poți schimba o dată pe săptămână."}</div>
     ${locked?`<div class="soc-avlock">🔒 Poți schimba din nou peste <b>${lockTxt}</b></div>`:""}
+    ${(()=>{ paLuxCss(); const own=PA_LUX.filter(a=>paLuxOwned().includes(a.k));
+      return own.length?`<div class="soc-avsec">💎 Lux</div><div class="soc-avgrid${locked?" locked":""}">${own.map(a=>`<button class="${a.k===cur?"on":""}" data-h=${__HT} data-onclick="socSetAvatar('${a.k}')">${paAvatar(a.k)}<span>${a.n}</span></button>`).join("")}</div><div class="soc-avsec" style="color:var(--text2)">Avatare</div>`
+        :`<div class="soc-avhint">💎 Avatarele Lux le găsești în Shop</div>`; })()}
     <div class="soc-avgrid${locked?" locked":""}">${PA_LIST.map(a=>`<button class="${a.k===cur?"on":""}" data-h=${__HT} data-onclick="socSetAvatar('${a.k}')">${paAvatar(a.k)}<span>${a.n}</span></button>`).join("")}
     <button class="soc-avnone${cur?"":" on"}" data-h=${__HT} data-onclick="socSetAvatar('')"><b>${(()=>{ const w=String((SOC.me&&SOC.me.name)||"").trim().split(/\s+/); return ((w[0]||"?")[0]+(w[1]?w[1][0]:"")).toUpperCase(); })()}</b><span>Inițialele</span></button></div>
     <button class="rs-sbtn rs-grey" data-h=${__HT} data-onclick="socSheetClose()">Închide</button></div>`;
