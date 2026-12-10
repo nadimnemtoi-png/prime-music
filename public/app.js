@@ -11539,7 +11539,7 @@ function shopLuxHTML(coins){
   return `<div class="shop-lux"><div class="shop-lux-h"><b>💎 Avatare Lux</b><span>rămân ale tale pentru totdeauna</span></div><div class="shop-lux-g">${list.map(a=>{
     const has=own.includes(a.k);
     const btn=has?`<div class="owned">✓ Al tău</div>`:`<button class="shop-buy" ${coins<PA_LUX_PRICE?"disabled":`data-h=${__HT} data-onclick="shopAskAv('${a.k}')"`}>🪙 ${PA_LUX_PRICE}</button>`;
-    return `<div class="shop-lux-c">${a.season&&!has?`<span class="lim">LIMITAT</span>`:""}<div class="av">${paAvatar(a.k)}</div><div class="nm">${a.n}</div><div class="ds">${a.d}</div>${btn}</div>`; }).join("")}</div></div>`;
+    return `<div class="shop-lux-c">${a.season&&!has?`<span class="lim">LIMITAT</span>`:""}<div class="av">${paAvatar(a.k)}</div><div class="nm">${a.n}</div>${btn}</div>`; }).join("")}</div></div>`;
 }
 function shopAskAv(k){
   const a=PA[k], sh=document.getElementById("shopSheet"); if(!a||!a.lux||!sh) return;
