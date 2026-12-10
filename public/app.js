@@ -3360,7 +3360,7 @@ function skiSfx(ctx,out,kind,vol){
  if(kind==='thud'){ const n=noise(.3), lp=ctx.createBiquadFilter(), g=ctx.createGain(); lp.type='lowpass'; lp.frequency.value=500; n.connect(lp); lp.connect(g); g.connect(out); g.gain.setValueAtTime(.9*vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+.28); n.start(t); }
  if(kind==='stars'){ [0,.12,.24,.36].forEach((d,i)=>{ const o=ctx.createOscillator(), g=ctx.createGain(); o.frequency.value=[1568,1976,2349,1976][i]; o.connect(g); g.connect(out); g.gain.setValueAtTime(.0001,t+d); g.gain.exponentialRampToValueAtTime(.12*vol,t+d+.01); g.gain.exponentialRampToValueAtTime(.0001,t+d+.2); o.start(t+d); o.stop(t+d+.22); }); }
 }
-// ── Revelion (ecranul de start, 31 decembrie – 2 ianuarie) ──
+// ── Revelion (ecranul de start, 28 decembrie – 1 ianuarie) ──
 // Cer de noapte cu stele, Prime cu coif de petrecere și trompetă. Numărătoare 3-2-1, apoi suflă în trompetă,
 // confetti, artificii (și câteva în formă de note), iar sus apare anul nou.
 function nyHatMarkup(u){
@@ -3870,8 +3870,8 @@ function psSplash(){
   if(el) list.push('casti','dirijor','microfon','tobe','jonglerie','vioara');   // animațiile clasice
   const d=new Date(), m=d.getMonth()+1, dd=d.getDate(), n=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),dd)/864e5);
   if(el){ const w=['bulgare','schi','omzapada'];
-   if((m===12&&dd>=29)||(m===1&&dd===1)) return 'revelion';             // 29 dec – 1 ian: Revelion
-   if(m===12&&dd>=10) return n%2===0?['craciun','cadou'][Math.floor(n/2)%2]:w[Math.floor(n/2)%3];     // 10–28 dec: doar de iarnă (o zi Crăciun/cadou, alternativ; o zi bulgăre/schi/om de zăpadă)
+   if((m===12&&dd>=28)||(m===1&&dd===1)) return 'revelion';             // 28 dec – 1 ian: Revelion
+   if(m===12&&dd>=10) return n%2===0?['craciun','cadou'][Math.floor(n/2)%2]:w[Math.floor(n/2)%3];     // 10–27 dec: doar de iarnă (o zi Crăciun/cadou, alternativ; o zi bulgăre/schi/om de zăpadă)
    if(m===1) return w[n%3];                                              // ianuarie: doar de iarnă
    if(m===2) list.push(...w);                                            // februarie: iarnă + clasice amestecate
    if(d.getHours()>=6&&d.getHours()<10&&n%2===1) return 'dimineata';     // dimineața (6–10), o zi da, o zi nu (în afară de 10 dec – 31 ian)
