@@ -12240,10 +12240,9 @@ function socRemoveAsk(id){ const b=document.getElementById("socRm"); if(!b) retu
 async function socRemove(id){ try{ await socRpc("soc_friend_remove",{p_other:id}); }catch(e){} socSheetClose(); await socRefresh(); }
 function socAvPick(){
   const sh=document.getElementById("socSheet"); if(!sh) return; const cur=SOC.me&&SOC.me.avatar;
-  // o schimbare pe săptămână (în primele 10 minute după o schimbare mai poate corecta)
-  const t=SOC.me&&SOC.me.avChanged?Date.parse(SOC.me.avChanged):0, now=Date.now(), grace=t&&now-t<600000, locked=t&&!grace&&now-t<7*864e5;
-  let lockTxt=""; if(locked){ const ms=t+7*864e5-now, d=Math.ceil(ms/864e5), h=Math.ceil(ms/36e5); lockTxt=ms>=864e5?`${d} ${d===1?"zi":"zile"}`:`${h} ${h===1?"oră":"ore"}`; }
-  sh.innerHTML=`<div class="shop-sb soc-prof"><h3>Alege-ți avatarul</h3><div class="rs-d" style="margin-bottom:12px">Îl văd prietenii tăi în listă, în profil și la dueluri.${locked?"":" Îl poți schimba o dată pe săptămână."}</div>
+  // avatarul se poate schimba oricând (fără limită)
+  const locked=false, lockTxt="";
+  sh.innerHTML=`<div class="shop-sb soc-prof"><h3>Alege-ți avatarul</h3><div class="rs-d" style="margin-bottom:12px">Îl văd prietenii tăi în listă, în profil și la dueluri. Îl poți schimba oricând.</div>
     ${locked?`<div class="soc-avlock">🔒 Poți schimba din nou peste <b>${lockTxt}</b></div>`:""}
     ${(()=>{ paLuxCss(); const own=PA_LUX.filter(a=>paLuxOwned().includes(a.k));
       return own.length?`<div class="soc-avsec">💎 Lux</div><div class="soc-avgrid${locked?" locked":""}">${own.map(a=>`<button class="${a.k===cur?"on":""}" data-h=${__HT} data-onclick="socSetAvatar('${a.k}')">${paAvatar(a.k)}<span>${a.n}</span></button>`).join("")}</div><div class="soc-avsec" style="color:var(--text2)">Avatare</div>`
@@ -12255,8 +12254,6 @@ function socAvPick(){
 }
 async function socSetAvatar(k){
   if(SOC.busy) return; SOC.busy=true;
-  const st=SOC.me&&SOC.me.avChanged?Date.parse(SOC.me.avChanged):0;
-  if(st&&Date.now()-st>=600000&&Date.now()-st<7*864e5){ SOC.busy=false; return; }
   if(k===((SOC.me&&SOC.me.avatar)||"")||(!k&&!(SOC.me&&SOC.me.avatar))){ SOC.busy=false; socSheetClose(); return; }
   try{ const r=await socRpc("soc_set_avatar",{p_key:k||null}); if(!r||!r.ok){ if(r&&r.next){ SOC.me.avChanged=new Date(Date.parse(r.next)-7*864e5).toISOString(); SOC.busy=false; socAvPick(); return; } toast("Nu s-a putut salva","err"); return; }
     SOC.me.avatar=k||null; if(r.changed_at) SOC.me.avChanged=r.changed_at; if(window._elevStudent) window._elevStudent.prime_avatar=k||null; socSheetClose(); socRender(); toast(k?"Avatar nou: "+PA[k].n+" 🎉":"Revii la inițiale","ok"); }
