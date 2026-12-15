@@ -10280,7 +10280,6 @@ function rSidebar(){
       <div class="nav-a ${A.page==="scoruri"?"active":""}" data-h=${__HT} data-onclick="go('scoruri')"><span class="nav-icon">🏆</span><span>Scoruri<span class="nav-dsk"> jocuri</span></span></div>
       <div class="nav-a ${A.page==="jocuri"?"active":""}" data-h=${__HT} data-onclick="go('jocuri')"><span class="nav-icon">🎮</span><span>Jocuri</span></div>
       <div class="nav-a ${A.page==="notificari"?"active":""}" data-h=${__HT} data-onclick="go('notificari')" style="position:relative"><span class="nav-icon">🔔</span><span>Notificări</span>${rNotifBadge()}</div>
-      <div class="nav-a nav-desk" data-h=${__HT} data-onclick="openResurseProf()"><span class="nav-icon">📚</span><span>Resurse</span></div>
       ${isAdmin()?`<div class="nav-a nav-desk ${A.page==="tabla"?"active":""}" data-h=${__HT} data-onclick="tbEnter()"><span class="nav-icon">✏️</span><span>Tablă</span></div>`:""}
       ${isAdmin()?`<div class="nav-a nav-desk ${A.page==="profesori"?"active":""}" data-h=${__HT} data-onclick="go('profesori')"><span class="nav-icon">👥</span><span>Profesori</span></div>`:""}
     </div>
