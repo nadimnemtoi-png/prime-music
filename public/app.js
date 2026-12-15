@@ -2512,7 +2512,7 @@ function render(){
   // Preserve scroll position
   const mainEl=document.querySelector(".main");
   const scrollY=mainEl?mainEl.scrollTop:(window._savedScroll||0);
-  const _pg=A.page==="acasa"?rAcasa():A.page==="schedule"?rSchedule():A.page==="students"?rStudents():A.page==="student"?rProfile():A.page==="statistici"?rStatistici():A.page==="scoruri"?'<div id="scoruri-async"></div>':A.page==="jocuri"?rJocuri():A.page==="notificari"?rNotificari():A.page==="profesori"?rProfesori():A.page==="tabla"?(isAdmin()?rTabla():rAcasa()):"";
+  const _pg=A.page==="acasa"?rAcasa():A.page==="schedule"?rSchedule():A.page==="students"?rStudents():A.page==="student"?rProfile():A.page==="statistici"?rStatistici():A.page==="scoruri"?scoruriLoadingHTML():A.page==="jocuri"?rJocuri():A.page==="notificari"?rNotificari():A.page==="profesori"?rProfesori():A.page==="tabla"?(isAdmin()?rTabla():rAcasa()):"";
   app.innerHTML=`<div class="layout">${rSidebar()}<div class="main">${_pg}</div></div>${A.modal?rModal():""}<button id="mobile-acc-btn" data-h=${__HT} data-onclick="openAccountMenu()" title="Cont">⚙️</button><button id="mobile-logout-btn" data-h=${__HT} data-onclick="doLogout()" title="Ieși din cont">🚪</button>`;
   uiApply(true);
   // Restore scroll position
@@ -2522,7 +2522,7 @@ function render(){
     window._savedScroll=scrollY;
     mainEl2.onscroll=function(){window._savedScroll=mainEl2.scrollTop;};
   }
-  if(A.page==="scoruri") rScoruri().then(html=>{const el=document.getElementById("scoruri-async");if(el)el.outerHTML=html;});
+  if(A.page==="scoruri") rScoruri().then(html=>{const el=document.getElementById("scoruri-async");if(!el) return; const bar=el.querySelector(".sc-ld-bar i"); if(bar){ bar.style.animation="none"; bar.style.width="100%"; } setTimeout(()=>{ const e2=document.getElementById("scoruri-async"); if(e2) e2.outerHTML=html; },180);});
   if(A.page==="statistici"&&(A.statTab||"fin")==="traf") rTrafficStats().then(html=>{const el=document.getElementById("traffic-stats-async");if(el)el.outerHTML=html;});
   if(A.page==="statistici"&&A.statTab==="prof"&&isAdmin()) rTeacherStats().then(html=>{const el=document.getElementById("teacher-stats-async");if(el)el.outerHTML=html;});
   if(A.page==="student"&&A.student) rLoginHistory(A.student.id).then(html=>{const el=document.getElementById("login-history-async");if(el){el.outerHTML=html;psLhFit();}});
@@ -4112,6 +4112,22 @@ function rLogin(){
   </div></div>`;
 }
 
+// Ecranul de așteptare de la „Scoruri jocuri”: bară de încărcare + rânduri schelet (până vin datele)
+function scoruriLoadingHTML(){
+  const row=i=>`<div class="sc-ld-row" style="animation-delay:${i*.08}s"><div class="sc-ld-av"></div><div style="flex:1"><div class="sc-ld-l" style="width:${45+((i*17)%35)}%"></div><div class="sc-ld-l sm" style="width:${25+((i*13)%25)}%"></div></div><div class="sc-ld-n"></div></div>`;
+  return `<div id="scoruri-async"><style>
+  .sc-ld-bar{height:5px;border-radius:5px;background:var(--surface3);overflow:hidden;margin:6px 0 8px}
+  .sc-ld-bar i{display:block;height:100%;width:0;border-radius:5px;background:linear-gradient(90deg,#ffc90e,#ffe27a,#ffc90e);animation:scLdGrow 6s cubic-bezier(.1,.6,.2,1) forwards;transition:width .18s ease-out}
+  @keyframes scLdGrow{0%{width:4%}40%{width:55%}100%{width:92%}}
+  .sc-ld-t{font-size:12.5px;color:var(--text2);margin-bottom:16px}
+  .sc-ld-row{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;margin-bottom:10px;animation:scLdPulse 1.3s ease-in-out infinite}
+  .sc-ld-av{width:38px;height:38px;border-radius:50%;background:var(--surface3);flex:none}
+  .sc-ld-l{height:11px;border-radius:6px;background:var(--surface3);margin:4px 0}.sc-ld-l.sm{height:9px;opacity:.7}
+  .sc-ld-n{width:54px;height:20px;border-radius:8px;background:var(--surface3);flex:none}
+  @keyframes scLdPulse{0%,100%{opacity:1}50%{opacity:.45}}
+  </style><div class="ph"><div><div class="ph-title">🏆 Scoruri jocuri</div></div></div>
+  <div class="pb" style="max-width:760px"><div class="sc-ld-bar"><i></i></div><div class="sc-ld-t">Se încarcă scorurile elevilor…</div>${[0,1,2,3,4,5].map(row).join("")}</div></div>`;
+}
 async function rScoruri(){
   const GAME_LABELS={note:"🎵 Notă",valori:"⏱ Valori",interval:"🎼 Interval",acord:"🎹 Acord",ureche:"👂 Auz"};
 
