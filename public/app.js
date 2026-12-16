@@ -15383,7 +15383,9 @@ function showTopMonthCard(d){
 // active,must_change_password}). Administratorul (role "admin") vede sectiunea
 // "Profesori": creeaza conturi si vede DOAR cifre despre fiecare profesor
 // (fara nume sau date ale elevilor lor).
-function isAdmin(){ return !!(A.me&&A.me.role==="admin"); }
+// Până se încarcă profilul (A.me), folosim rolul ținut minte de la ultima deschidere, ca „Tablă”
+// și „Profesori” să apară imediat. E doar pentru afișare — serverul verifică oricum administratorul.
+function isAdmin(){ if(A.me) return A.me.role==="admin"; try{ return !!localStorage.getItem("pm_token")&&localStorage.getItem("pm_role")==="admin"; }catch(e){ return false; } }
 function teacherUid(){
   try{
     const t=localStorage.getItem("pm_token")||"";
@@ -15400,6 +15402,7 @@ async function loadMe(){
     catch(e){ try{ rows=await db.get("teachers",`?auth_user_id=eq.${uid}&select=id,name,email,role,active,must_change_password,seen_practices_at,seen_activity_at&limit=1`); }
     catch(e2){ rows=await db.get("teachers",`?auth_user_id=eq.${uid}&select=id,name,email,role,active,must_change_password&limit=1`); } }
     A.me=rows[0]||null;
+    try{ if(A.me) localStorage.setItem("pm_role",A.me.role||""); }catch(e){}
     if(A.me&&A.me.must_change_password&&!document.getElementById("pw-overlay")) setTimeout(()=>openChangePassword(true),300);
   }catch(e){ console.log("loadMe failed",e); }
 }
@@ -15898,7 +15901,7 @@ function openModal(m){
   A.modal=m;render();}
 function closeModal(){A.modal=null;A.som=null;A.slotChoice=null;render();}
 function setLF(k,v){A.lf[k]=v;render();}
-function doLogout(){localStorage.removeItem("pm_auth");localStorage.removeItem("pm_token");localStorage.removeItem("pm_refresh_token");A.loggedIn=false;A.me=null;A.notes=null;A.noteForm=null;closeNoteForm();A.page="schedule";render();}
+function doLogout(){localStorage.removeItem("pm_role");localStorage.removeItem("pm_auth");localStorage.removeItem("pm_token");localStorage.removeItem("pm_refresh_token");A.loggedIn=false;A.me=null;A.notes=null;A.noteForm=null;closeNoteForm();A.page="schedule";render();}
 function openStudent(id){A.studentFrom=A.page;A.student=A.students.find(s=>s.id===id);A.page="student";render();}
 function openFromSchedule(n){const s=byName(n);if(s)openStudent(s.id);else toast(`${n} nu e înregistrat. Adaugă-l la Elevi.`,"err");}
 function openSlotChooser(n1,n2){A.slotChoice={n1,n2};openModal('chooseStudentSlot');}
