@@ -2512,7 +2512,7 @@ function render(){
   // Preserve scroll position
   const mainEl=document.querySelector(".main");
   const scrollY=mainEl?mainEl.scrollTop:(window._savedScroll||0);
-  const _pg=A.page==="acasa"?rAcasa():A.page==="schedule"?rSchedule():A.page==="students"?rStudents():A.page==="student"?rProfile():A.page==="statistici"?rStatistici():A.page==="scoruri"?scoruriLoadingHTML():A.page==="jocuri"?rJocuri():A.page==="notificari"?rNotificari():A.page==="profesori"?rProfesori():A.page==="tabla"?(isAdmin()?rTabla():rAcasa()):"";
+  const _pg=A.page==="acasa"?rAcasa():A.page==="schedule"?rSchedule():A.page==="students"?rStudents():A.page==="student"?rProfile():A.page==="statistici"?rStatistici():A.page==="scoruri"?scoruriLoadingHTML():A.page==="jocuri"?rJocuri():A.page==="notificari"?rNotificari():A.page==="profesori"?rProfesori():A.page==="recital"?(isAdmin()?rRecital():rAcasa()):A.page==="tabla"?(isAdmin()?rTabla():rAcasa()):"";
   app.innerHTML=`<div class="layout">${rSidebar()}<div class="main">${_pg}</div></div>${A.modal?rModal():""}<button id="mobile-acc-btn" data-h=${__HT} data-onclick="openAccountMenu()" title="Cont">⚙️</button><button id="mobile-logout-btn" data-h=${__HT} data-onclick="doLogout()" title="Ieși din cont">🚪</button>`;
   uiApply(true);
   // Restore scroll position
@@ -2522,6 +2522,7 @@ function render(){
     window._savedScroll=scrollY;
     mainEl2.onscroll=function(){window._savedScroll=mainEl2.scrollTop;};
   }
+  if(A.page==="recital"&&isAdmin()) rcTeacherInit();
   if(A.page==="scoruri") rScoruri().then(html=>{const el=document.getElementById("scoruri-async");if(!el) return; const bar=el.querySelector(".sc-ld-bar i"); if(bar){ bar.style.animation="none"; bar.style.width="100%"; } setTimeout(()=>{ const e2=document.getElementById("scoruri-async"); if(e2) e2.outerHTML=html; },180);});
   if(A.page==="statistici"&&(A.statTab||"fin")==="traf") rTrafficStats().then(html=>{const el=document.getElementById("traffic-stats-async");if(el)el.outerHTML=html;});
   if(A.page==="statistici"&&A.statTab==="prof"&&isAdmin()) rTeacherStats().then(html=>{const el=document.getElementById("teacher-stats-async");if(el)el.outerHTML=html;});
@@ -10280,6 +10281,7 @@ function rSidebar(){
       <div class="nav-a ${A.page==="scoruri"?"active":""}" data-h=${__HT} data-onclick="go('scoruri')"><span class="nav-icon">🏆</span><span>Scoruri<span class="nav-dsk"> jocuri</span></span></div>
       <div class="nav-a ${A.page==="jocuri"?"active":""}" data-h=${__HT} data-onclick="go('jocuri')"><span class="nav-icon">🎮</span><span>Jocuri</span></div>
       <div class="nav-a ${A.page==="notificari"?"active":""}" data-h=${__HT} data-onclick="go('notificari')" style="position:relative"><span class="nav-icon">🔔</span><span>Notificări</span>${rNotifBadge()}</div>
+      ${isAdmin()?`<div class="nav-a nav-desk ${A.page==="recital"?"active":""}" data-h=${__HT} data-onclick="go('recital')"><span class="nav-icon">🎭</span><span>Recital 2026</span></div>`:""}
       ${isAdmin()?`<div class="nav-a nav-desk ${A.page==="tabla"?"active":""}" data-h=${__HT} data-onclick="tbEnter()"><span class="nav-icon">✏️</span><span>Tablă</span></div>`:""}
       ${isAdmin()?`<div class="nav-a nav-desk ${A.page==="profesori"?"active":""}" data-h=${__HT} data-onclick="go('profesori')"><span class="nav-icon">👥</span><span>Profesori</span></div>`:""}
     </div>
@@ -11882,6 +11884,181 @@ async function resSave(){
 
 // ── ELEV ──
 const RSE={list:[],seen:new Set()};
+// ══════════════════════════════════════════════════════
+// RECITAL 2026 — programul pe blocuri. Profesorul (administrator) îl aranjează în secțiunea
+// „🎭 Recital 2026” și îl trimite elevilor când vrea („Trimite programul” / „Retrage programul”).
+// Elevii care cântă văd butonul „RECITAL 2026”: până la trimitere „în curând”, apoi programul.
+// Datele sunt în tabela recital_program, accesibilă doar prin funcțiile recital_* (Supabase).
+// ══════════════════════════════════════════════════════
+const RC_INFO={zi:"Marți, 22 decembrie",ora:"18:00",loc:"Sala Teatrului „Ghica”, Dorohoi",pana:"2026-12-23"};
+const RC={items:null,published:false,views:[],saving:false,dirty:false,t:0,status:"",sure:null};
+const rcEsc=x=>String(x==null?"":x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function rcCss(){
+  if(document.getElementById("rc-css")) return;
+  const st=document.createElement("style"); st.id="rc-css";
+  st.textContent=`.rc-pub{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-radius:var(--r);padding:14px 16px;margin-bottom:14px;border:1px solid var(--border2);background:var(--surface)}
+.rc-pub.on{border-color:rgba(255,201,14,.55);background:rgba(255,201,14,.08)}.rc-pub .t{flex:1;min-width:200px;font-size:13.5px;color:var(--text2)}.rc-pub .t b{display:block;font-size:15px;color:var(--text);margin-bottom:2px}
+.rc-pub button{border-radius:12px;min-height:42px;padding:0 16px;font:700 14px var(--body);cursor:pointer;border:1px solid var(--border2);background:var(--surface3);color:var(--text)}.rc-pub button.go{background:#ffc90e;border-color:#ffc90e;color:#1a1200}
+.rc-info{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--text2);margin-bottom:6px}.rc-info b{color:var(--text)}
+.rc-st{font-size:12px;color:var(--muted);min-height:16px;margin-bottom:6px}
+.rc-hd{display:flex;align-items:center;gap:8px;margin:18px 0 6px}.rc-hd input{flex:1;background:transparent;border:0;border-bottom:1px dashed transparent;color:#c9a6f0;font:800 16px var(--body);padding:6px 2px}.rc-hd input:focus,.rc-hd input:hover{border-bottom-color:var(--border2);outline:0}
+.rc-hd.m input{color:var(--text2);font-style:italic;font-weight:600}.rc-hd .c{font-size:12px;color:var(--muted);white-space:nowrap}
+.rc-r{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:6px 6px 6px 10px;margin-bottom:6px}
+.rc-r.fl{background:rgba(201,166,240,.12)}.rc-n{color:#c9a6f0;font-weight:800;text-align:right}
+.rc-f{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center}.rc-f input{background:transparent;border:0;border-bottom:1px dashed transparent;color:var(--text);font:15px var(--body);padding:4px 2px;min-height:34px}.rc-f input:focus,.rc-f input:hover{border-bottom-color:var(--border2);outline:0}
+.rc-f .nm{font-weight:600;flex:1 1 190px}.rc-f .pc{font-style:italic;color:var(--text2);flex:1 1 160px}
+.rc-v{font:800 11px var(--body);border-radius:12px;padding:4px 9px;border:1px solid var(--border2);background:transparent;color:var(--muted);cursor:pointer}.rc-v.on{background:#ffc90e;border-color:#ffc90e;color:#1a1200}
+.rc-ch{display:flex;flex-wrap:wrap;gap:4px;align-items:center;width:100%;margin-top:2px}.rc-ch span{font-size:11px;background:var(--surface3);color:var(--text2);border-radius:10px;padding:2px 4px 2px 8px;display:inline-flex;align-items:center;gap:3px}
+.rc-ch span button{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:12px;padding:0 3px}.rc-ch select{font:12px var(--body);background:var(--surface2);color:var(--text2);border:1px dashed var(--border2);border-radius:10px;padding:3px 6px;max-width:170px}
+.rc-ch .warn{background:rgba(212,17,17,.15);color:#ff8a80}
+.rc-ar{display:flex;gap:4px}.rc-ar button{width:38px;height:38px;border-radius:10px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-size:17px;cursor:pointer}.rc-ar button:disabled{opacity:.3;cursor:default}.rc-ar .x{color:var(--muted);font-size:14px}.rc-ar .x.sure{background:#d32f2f;color:#fff;border-color:#d32f2f}
+.rc-add{width:100%;min-height:34px;margin:0 0 4px;border:1px dashed var(--border2);background:transparent;color:var(--muted);border-radius:10px;font:600 12.5px var(--body);cursor:pointer}
+.rc-tools{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 30px}.rc-tools button{border-radius:12px;min-height:40px;padding:0 14px;font:600 13px var(--body);cursor:pointer;border:1px solid var(--border2);background:var(--surface);color:var(--text)}
+@media(max-width:600px){.rc-r{grid-template-columns:26px minmax(0,1fr)}.rc-ar{grid-column:1/-1;justify-content:flex-end}}
+.rc-btn{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;border-radius:var(--r);padding:14px 16px;margin-bottom:16px;cursor:pointer;background:linear-gradient(135deg,#5e2989,#3a1764);border:1.5px solid #ffc90e;color:#fff;box-shadow:0 6px 20px rgba(94,41,137,.45)}
+.rc-btn:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.3) 50%,transparent 65%);transform:translateX(-120%);animation:rcSh 3.6s infinite;pointer-events:none}
+@keyframes rcSh{0%,55%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
+@media(prefers-reduced-motion:reduce){.rc-btn:after{animation:none}}
+.rc-btn .ic{width:44px;height:44px;border-radius:13px;background:#ffc90e;color:#5e2989;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:16px;line-height:1;flex:none}.rc-btn .ic small{font-size:9px;letter-spacing:1px}
+.rc-btn b{font-size:16px;letter-spacing:1.5px}.rc-btn .s{font-size:12.5px;color:#e8dcf8;margin-top:2px}
+#rcOv{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+#rcOv .sh{width:100%;max-width:560px;max-height:88vh;overflow:auto;background:#1d1d1d;border-radius:24px 24px 0 0;padding:14px 16px calc(24px + env(safe-area-inset-bottom,0px));color:#f2f2f2}
+#rcOv .hdl{width:42px;height:4px;border-radius:3px;background:#555;margin:0 auto 12px}
+#rcOv .k{font-size:11px;letter-spacing:3px;color:#ffc90e;font-weight:800;text-align:center}#rcOv h3{font-size:26px;font-weight:900;text-align:center;margin:2px 0 4px}
+#rcOv .d{text-align:center;font-size:13px;color:#ccc;margin-bottom:14px;line-height:1.5}
+#rcOv .me{background:#ffc90e;color:#1a1200;border-radius:14px;padding:12px 14px;font-size:14px;margin-bottom:12px}#rcOv .me b{font-size:22px}
+#rcOv .wait{background:#2a2a2a;border:1px solid #3a3a3a;border-radius:16px;padding:18px 16px;text-align:center;font-size:14px;color:#ddd;line-height:1.55}#rcOv .wait .e{font-size:34px;margin-bottom:6px}
+#rcOv .bk{font-size:12px;color:#c9a6f0;font-weight:800;margin:12px 0 2px 4px}#rcOv .bk.m{color:#999;font-style:italic;font-weight:600}
+#rcOv .r{display:flex;gap:8px;font-size:13.5px;padding:8px 6px;border-bottom:1px solid #2c2c2c}#rcOv .r .n{width:24px;color:#c9a6f0;font-weight:800;text-align:right;flex:none}#rcOv .r i{color:#9a9a9a}
+#rcOv .r.mine{background:#3a3220;border-radius:10px;border-bottom-color:transparent}#rcOv .r.mine b{color:#ffc90e}
+#rcOv .vt{font-size:9.5px;font-weight:800;letter-spacing:.5px;background:#ffc90e;color:#1a1200;border-radius:8px;padding:1px 6px;margin-left:4px;font-style:normal;vertical-align:1px}
+#rcOv .me .vt{background:#1a1200;color:#ffc90e}
+#rcOv .cl{display:block;width:100%;margin-top:16px;min-height:46px;border-radius:14px;border:1px solid #3a3a3a;background:#2a2a2a;color:#eee;font:700 15px var(--body);cursor:pointer}`;
+  document.head.appendChild(st);
+}
+async function rcRpc(fn,args){
+  const r=await fetchWithRefresh(`${SB_URL}/rest/v1/rpc/${fn}`,()=>({method:"POST",headers:H(),body:JSON.stringify(args||{})}));
+  if(!r.ok) throw await r.text(); return r.json();
+}
+// ── Profesor ──
+async function rcTeacherInit(){
+  rcCss();
+  const box=document.getElementById("recital-async"); if(!box) return;
+  if(!RC.items){
+    try{ const d=await rcRpc("recital_admin_get"); RC.items=Array.isArray(d&&d.items)?d.items:[]; RC.published=!!(d&&d.published); RC.views=Array.isArray(d&&d.views)?d.views:[]; }
+    catch(e){ box.innerHTML=`<div class="empty">Nu am putut încărca programul recitalului.</div>`; return; }
+  }
+  rcPaint();
+}
+function rRecital(){
+  return `<div class="ph"><div><div class="ph-title">🎭 Recital 2026</div><div class="ph-sub">Programul pe blocuri · elevii îl văd doar după ce îl trimiți</div></div></div>
+  <div class="pb" style="max-width:860px"><div id="recital-async"><div class="empty">Se încarcă programul…</div></div></div>`;
+}
+function rcStudentName(id){ const s=(A.students||[]).find(x=>x.id===id); return s?s.name:null; }
+function rcPaint(flash){
+  const box=document.getElementById("recital-async"); if(!box||!RC.items) return;
+  const it=RC.items; let k=0, cur=null; const cnt={};
+  it.forEach((x,i)=>{ if(x.t!=="P"){cur=i;cnt[i]=0;} else if(cur!=null) cnt[cur]++; });
+  const n=it.filter(x=>x.t==="P").length, min=n*3+2;
+  const opts=(A.students||[]).slice().sort((a,b)=>a.name.localeCompare(b.name,"ro")).map(s=>`<option value="${s.id}">${rcEsc(s.name)}</option>`).join("");
+  let h=`<div class="rc-pub${RC.published?" on":""}"><div class="t">${RC.published?`<b>✅ Programul e trimis elevilor</b>Elevii care cântă îl văd acum în butonul „RECITAL 2026”.`:`<b>⏳ Programul e ascuns</b>Elevii care cântă văd butonul „RECITAL 2026” cu mesajul că programul vine în curând.`}</div>
+   <button class="${RC.published?"":"go"}" data-h=${__HT} data-onclick="rcPublish(${RC.published?"false":"true"})">${RC.published?"Retrage programul":"Trimite programul elevilor"}</button></div>
+   ${rcViewsHTML()}
+   <div class="rc-info"><span>📅 <b>${RC_INFO.zi}</b></span><span>🕕 <b>${RC_INFO.ora}</b></span><span>📍 <b>${RC_INFO.loc}</b></span><span><b>${n}</b> reprezentații · ~${Math.floor(min/60)} h ${min%60} min</span></div>
+   <div class="rc-st" id="rcSt">${RC.status}</div>`;
+  it.forEach((x,i)=>{
+    if(x.t!=="P"){ h+=`<div class="rc-hd${x.t==="M"?" m":""}"><input value="${rcEsc(x.n)}" aria-label="Titlul blocului" data-h=${__HT} data-oninput="rcSet(${i},'n',this.value)">${x.t==="B"?`<span class="c">${cnt[i]} ${cnt[i]===1?"piesă":"piese"}</span>`:""}${(x.t==="B"&&!cnt[i])||x.t==="M"?`<button class="rc-v" data-h=${__HT} data-onclick="rcDel(${i})" title="Șterge">✕</button>`:""}</div>`; return; }
+    k++;
+    const chips=(x.s||[]).map(id=>{ const nm=rcStudentName(id); return `<span class="${nm?"":"warn"}">${rcEsc(nm||"elev șters")}<button data-h=${__HT} data-onclick="rcUnlink(${i},'${id}')" aria-label="Scoate">✕</button></span>`; }).join("");
+    h+=`<div class="rc-r${flash===x.id?" fl":""}" id="rcr-${x.id}"><div class="rc-n">${k}.</div><div class="rc-f">
+      <input class="nm" value="${rcEsc(x.n)}" aria-label="Cine cântă" data-h=${__HT} data-oninput="rcSet(${i},'n',this.value)">
+      <input class="pc" value="${rcEsc(x.p)}" aria-label="Piesa" data-h=${__HT} data-oninput="rcSet(${i},'p',this.value)">
+      <button class="rc-v${x.v?" on":""}" data-h=${__HT} data-onclick="rcVoce(${i})">+VOCE</button>
+      <div class="rc-ch">${chips||`<span class="warn">niciun elev legat — butonul nu apare la nimeni</span>`}<select aria-label="Leagă un elev" data-h=${__HT} data-onchange="if(this.value)rcLink(${i},this.value)"><option value="">+ leagă elev</option>${opts}</select></div></div>
+      <div class="rc-ar"><button data-h=${__HT} data-onclick="rcMove(${i},-1)" ${i===0?"disabled":""} aria-label="Mai sus">↑</button><button data-h=${__HT} data-onclick="rcMove(${i},1)" ${i===it.length-1?"disabled":""} aria-label="Mai jos">↓</button><button class="x${RC.sure===x.id?" sure":""}" data-h=${__HT} data-onclick="rcRemove(${i})" aria-label="Scoate">${RC.sure===x.id?"Sigur?":"✕"}</button></div></div>`;
+    const nx=it[i+1]; if(!nx||nx.t!=="P") h+=`<button class="rc-add" data-h=${__HT} data-onclick="rcAdd(${i})">+ Adaugă o reprezentație aici</button>`;
+  });
+  h+=`<div class="rc-tools"><button data-h=${__HT} data-onclick="rcAddBlock()">+ Bloc nou</button><button data-h=${__HT} data-onclick="rcCopy()">Copiază lista</button></div>`;
+  const y=window.scrollY, mainEl=document.querySelector(".main"), my=mainEl?mainEl.scrollTop:0;
+  box.innerHTML=h;
+  if(mainEl) mainEl.scrollTop=my; else window.scrollTo(0,y);
+  if(flash){ const r=document.getElementById("rcr-"+flash); if(r){ r.scrollIntoView({block:"nearest"}); setTimeout(()=>r.classList.remove("fl"),700); } }
+}
+// Cine a văzut programul (se notează când elevul deschide fereastra „RECITAL 2026”)
+function rcViewsHTML(){
+  const ids=[...new Set(RC.items.filter(x=>x.t==="P").flatMap(x=>x.s||[]))].filter(id=>rcStudentName(id));
+  const V={}; (RC.views||[]).forEach(v=>V[v.id]=v);
+  const fmt=t=>{ const d=new Date(t); return d.toLocaleDateString("ro-RO",{day:"2-digit",month:"2-digit"})+" "+d.toLocaleTimeString("ro-RO",{hour:"2-digit",minute:"2-digit"}); };
+  const seen=ids.filter(id=>V[id]&&V[id].seen).sort((a,b)=>Date.parse(V[b].seen)-Date.parse(V[a].seen));
+  const opened=ids.filter(id=>V[id]&&!V[id].seen&&V[id].opened);
+  const none=ids.filter(id=>!V[id]||(!V[id].seen&&!V[id].opened)).sort((a,b)=>rcStudentName(a).localeCompare(rcStudentName(b),"ro"));
+  const li=(arr,f)=>arr.map(id=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--border);font-size:13px"><span>${rcEsc(rcStudentName(id))}</span><span style="color:var(--muted);white-space:nowrap">${f?f(id):""}</span></div>`).join("")||`<div style="font-size:12.5px;color:var(--muted);padding:5px 0">—</div>`;
+  return `<details class="rc-pub" style="display:block"><summary style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:15px;font-weight:700">👀 Au văzut programul: <span style="color:#ffc90e">${seen.length}</span> din ${ids.length}</span><span style="font-size:12.5px;color:var(--muted)">${opened.length?opened.length+" au deschis doar „în curând” · ":""}apasă pentru listă</span><button style="margin-left:auto" data-h=${__HT} data-onclick="event.preventDefault();rcRefreshViews()">↻ Actualizează</button></summary>
+   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 22px;margin-top:12px">
+    <div><div style="font-size:12px;font-weight:800;color:#7ee2a0;margin-bottom:2px">✓ Au văzut (${seen.length})</div>${li(seen,id=>fmt(V[id].seen))}</div>
+    <div><div style="font-size:12px;font-weight:800;color:var(--text2);margin-bottom:2px">Nu au văzut încă (${none.length+opened.length})</div>${li(opened,()=>"doar „în curând”")}${li(none)}</div>
+   </div></details>`;
+}
+async function rcRefreshViews(){ try{ const d=await rcRpc("recital_admin_get"); RC.views=Array.isArray(d&&d.views)?d.views:[]; RC.published=!!(d&&d.published); rcPaint(); toast("Actualizat","ok"); }catch(e){ toast("Nu s-a putut actualiza","err"); } }
+function rcStatus(t){ RC.status=t; const e=document.getElementById("rcSt"); if(e) e.textContent=t; }
+function rcSave(){
+  RC.dirty=true; rcStatus("Se salvează…"); clearTimeout(RC.t);
+  RC.t=setTimeout(async()=>{ if(RC.saving){ rcSave(); return; } RC.saving=true; RC.dirty=false;
+    try{ await rcRpc("recital_admin_save",{p_items:RC.items}); rcStatus(RC.dirty?"Se salvează…":"✓ Salvat"); }
+    catch(e){ rcStatus("⚠️ Nu s-a putut salva. Verifică internetul — reîncerc la următoarea schimbare."); }
+    finally{ RC.saving=false; } },700);
+}
+function rcSet(i,k,v){ if(!RC.items[i]) return; RC.items[i][k]=v; rcSave(); }
+function rcVoce(i){ RC.items[i].v=!RC.items[i].v; rcSave(); rcPaint(); }
+function rcMove(i,d){ const j=i+d, it=RC.items; if(j<0||j>=it.length) return; const x=it[i]; it[i]=it[j]; it[j]=x; RC.sure=null; rcSave(); rcPaint(x.id); }
+function rcRemove(i){ const x=RC.items[i]; if(RC.sure!==x.id){ RC.sure=x.id; rcPaint(); setTimeout(()=>{ if(RC.sure===x.id){ RC.sure=null; rcPaint(); } },3500); return; } RC.sure=null; RC.items.splice(i,1); rcSave(); rcPaint(); }
+function rcDel(i){ RC.items.splice(i,1); rcSave(); rcPaint(); }
+function rcAdd(i){ const x={t:"P",id:"p"+Date.now().toString(36),n:"",p:"",v:false,s:[]}; RC.items.splice(i+1,0,x); rcSave(); rcPaint(x.id); const r=document.getElementById("rcr-"+x.id); r&&r.querySelector(".nm")?.focus(); }
+function rcAddBlock(){ const fi=RC.items.findIndex(x=>x.t==="B"&&/^final/i.test(x.n||"")); RC.items.splice(fi<0?RC.items.length:fi,0,{t:"B",id:"b"+Date.now().toString(36),n:"Blocul nou"}); rcSave(); rcPaint(); toast("Blocul nou e înainte de Final. Mută reprezentațiile în el cu săgețile.","ok"); }
+function rcLink(i,id){ const x=RC.items[i]; x.s=x.s||[]; if(!x.s.includes(id)) x.s.push(id); if(!x.n){ const nm=rcStudentName(id); if(nm) x.n=nm; } rcSave(); rcPaint(); }
+function rcUnlink(i,id){ const x=RC.items[i]; x.s=(x.s||[]).filter(v=>v!==id); rcSave(); rcPaint(); }
+async function rcPublish(on){
+  try{ await rcRpc("recital_admin_save",{p_items:RC.items}); const d=await rcRpc("recital_admin_publish",{p_on:on}); RC.published=!!(d&&d.published); rcStatus("✓ Salvat"); rcPaint();
+    toast(RC.published?"Programul a fost trimis elevilor 🎭":"Programul a fost retras. Elevii văd din nou „în curând”.","ok"); }
+  catch(e){ toast("Nu s-a putut. Încearcă din nou.","err"); }
+}
+async function rcCopy(){ let k=0; const t=RC.items.map(x=>x.t==="P"?`${++k}. ${x.n} – ${x.p}${x.v?" (+VOCE)":""}`:`\n${x.n}`).join("\n").trim();
+  try{ await navigator.clipboard.writeText(t); toast("Lista e copiată","ok"); }catch(e){ toast("Nu am putut copia","err"); } }
+// ── Elev ──
+async function recitalElevLoad(){
+  const slot=document.getElementById("recitalElevSlot"); if(!slot) return;
+  if(ymd(new Date())>=RC_INFO.pana){ slot.innerHTML=""; return; }
+  let d=null; try{ d=await rcRpc("recital_student"); }catch(e){ d=null; }
+  const sl=document.getElementById("recitalElevSlot"); if(!sl) return;
+  window._rcElev=d;
+  if(!d||!d.participant){ sl.innerHTML=""; return; }
+  rcCss();
+  sl.innerHTML=`<div class="rc-btn" role="button" tabindex="0" data-h=${__HT} data-onclick="recitalElevOpen()"><div class="ic">22<small>DEC</small></div><div style="min-width:0"><b>RECITAL 2026</b><div class="s">${d.published?"Vezi programul și când urci pe scenă":"În curând afli când cânți 🎶"}</div></div><span style="margin-left:auto;font-size:22px;color:#ffc90e">›</span></div>`;
+}
+async function recitalElevOpen(){
+  rcCss();
+  try{ const d=await rcRpc("recital_student",{p_open:true}); if(d) window._rcElev=d; }catch(e){}
+  const d=window._rcElev; if(!d) return;
+  const me=window._elevStudent&&window._elevStudent.id;
+  let body;
+  if(!d.published||!Array.isArray(d.items)){
+    body=`<div class="wait"><div class="e">🎶</div><b>Programul nu e gata încă</b><br>Profesorul îl va trimite în curând. Aici vei vedea când urci pe scenă.</div>`;
+  }else{
+    let k=0, mine=null, blk="", html="";
+    d.items.forEach(x=>{ if(x.t!=="P"){ blk=x.n; html+=`<div class="bk${x.t==="M"?" m":""}">${rcEsc(x.n)}</div>`; return; }
+      k++; const isMe=(x.s||[]).includes(me); if(isMe&&!mine) mine={k,blk,p:x.p,v:x.v};
+      html+=`<div class="r${isMe?" mine":""}"><span class="n">${k}.</span><span>${isMe?`<b>${rcEsc(x.n)}</b>`:rcEsc(x.n)} – <i>${rcEsc(x.p)}</i>${x.v?'<span class="vt">+VOCE</span>':""}</span></div>`; });
+    body=(mine?`<div class="me">Tu cânți la <b>nr. ${mine.k}</b>${mine.blk?" · "+rcEsc(mine.blk):""}<br><span style="font-size:13px">„${rcEsc(mine.p)}”${mine.v?' <span class="vt">+VOCE</span>':""}</span></div>`:"")+html;
+  }
+  document.getElementById("rcOv")?.remove();
+  const ov=document.createElement("div"); ov.id="rcOv";
+  ov.innerHTML=`<div class="sh"><div class="hdl"></div><div class="k">PRIME SCHOOL</div><h3>Recital 2026</h3><div class="d">${RC_INFO.zi} · ora ${RC_INFO.ora}<br>${RC_INFO.loc}</div>${body}<button class="cl" id="rcCl">Închide</button></div>`;
+  ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
+  document.body.appendChild(ov);
+  document.getElementById("rcCl").onclick=()=>ov.remove();
+  const sl=document.getElementById("recitalElevSlot"); if(sl&&window._rcElev){ const s=sl.querySelector(".s"); if(s) s.textContent=window._rcElev.published?"Vezi programul și când urci pe scenă":"În curând afli când cânți 🎶"; }
+}
+
 async function resLoadElev(s){
   try{
     const [list,views]=await Promise.all([db.get("resources","?select=id,kind,title,description,url,file_url,file_name,file_size,file_type,created_at&order=created_at.desc"),db.get("resource_views",`?student_id=eq.${s.id}&select=resource_id`)]);
@@ -14267,6 +14444,7 @@ async function renderElev(token, elevId, container){
           </button>
         </div>
       </div>
+      <div id="recitalElevSlot"></div>
       <div id="elevResBtn" class="rs-btn" style="display:none" data-h=${__HT} data-onclick="openResurseElev()"><span style="font-size:28px">📚</span><div><div style="font-weight:800;font-size:15px">Resurse</div><div style="font-size:12px;color:var(--text2);margin-top:2px">Materiale de la profesor</div></div><span class="rs-badge" style="display:none"></span><span style="color:var(--muted);font-size:20px;margin-left:auto">›</span></div>
       <div id="elevSocBtn" class="soc-arena" data-h=${__HT} data-onclick="openSocial()"><span class="rs-badge soc-ar-bd" style="display:none"></span><div class="soc-ar-top"><div style="min-width:0"><div class="soc-ar-t">Prieteni și dueluri</div><div class="soc-ar-s" id="socArS">Provoacă un prieten la duel</div></div><span class="soc-ar-sw">⚔️</span></div><div class="soc-ar-bot"><div class="soc-stack" id="socArStack"></div><span class="soc-ar-n" id="socArN"></span><span class="soc-ar-pill" id="socArPill">Deschide ›</span></div></div>`;
 
@@ -14338,6 +14516,7 @@ ${l.tema}</div>`:""}
     setTimeout(()=>maybeShowPushOptIn(s),700);
     if(psLeagueOn()) psLeagueLoadElev(s);   // ligile (din 1 noiembrie)
     resLoadElev(s);   // resursele de la profesor (butonul „📚 Resurse”)
+    recitalElevLoad();   // butonul „RECITAL 2026” (doar la elevii care cântă)
     SOC.me={id:s.id,name:s.name,xp:totalXp,league:s.league,instrument:s.instrument,avatar:s.prime_avatar||null,avChanged:s.avatar_changed_at||null};
     socLoadBadge();   // prieteni și dueluri (câte cereri / dueluri așteaptă)
     // Elevul a apasat pe o notificare de pe telefon (?notifs=xp / feedback /
@@ -15635,6 +15814,7 @@ async function saveChangePassword(forced){
 function openAccountMenu(){
   const b=(label,onclick)=>`<button data-h=${__HT} data-onclick="${onclick}" style="width:100%;text-align:left;padding:14px 16px;margin-bottom:8px;border-radius:var(--r-sm);background:var(--surface2);border:1px solid var(--border2);color:var(--text);font-size:15px;cursor:pointer;font-family:var(--body)">${label}</button>`;
   teacherOverlay(`<div class="modal-title">Cont${A.me&&A.me.name?` · ${escT(A.me.name)}`:""}</div>
+    ${isAdmin()?b("🎭 Recital 2026","closeTeacherOverlay();go('recital')"):""}
     ${isAdmin()?b("👥 Profesori","closeTeacherOverlay();go('profesori')"):""}
     ${isAdmin()?b("✏️ Tablă de lucru","closeTeacherOverlay();tbEnter()"):""}
     ${b("⚙️ Afișare (mărime, zi / noapte)","closeTeacherOverlay();openUiView()")}
