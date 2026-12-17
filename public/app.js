@@ -11890,7 +11890,7 @@ const RSE={list:[],seen:new Set()};
 // Elevii care cântă văd butonul „RECITAL 2026”: până la trimitere „în curând”, apoi programul.
 // Datele sunt în tabela recital_program, accesibilă doar prin funcțiile recital_* (Supabase).
 // ══════════════════════════════════════════════════════
-const RC_INFO={zi:"Marți, 22 decembrie",ora:"18:00",loc:"Sala Teatrului „Ghica”, Dorohoi",pana:"2026-12-23"};
+const RC_INFO={zi:"Marți, 22 decembrie",ora:"18:00",loc:"Sala Teatrului „Ghica”, Dorohoi",durata:"Durează aproximativ 2 ore, până pe la ora 20:00",pana:"2026-12-23"};
 const RC={items:null,published:false,views:[],saving:false,dirty:false,t:0,status:"",sure:null};
 const rcEsc=x=>String(x==null?"":x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function rcCss(){
@@ -12052,7 +12052,7 @@ async function recitalElevOpen(){
   }
   document.getElementById("rcOv")?.remove();
   const ov=document.createElement("div"); ov.id="rcOv";
-  ov.innerHTML=`<div class="sh"><div class="hdl"></div><div class="k">PRIME SCHOOL</div><h3>Recital 2026</h3><div class="d">${RC_INFO.zi} · ora ${RC_INFO.ora}<br>${RC_INFO.loc}</div>${body}<button class="cl" id="rcCl">Închide</button></div>`;
+  ov.innerHTML=`<div class="sh"><div class="hdl"></div><div class="k">PRIME SCHOOL</div><h3>Recital 2026</h3><div class="d">${RC_INFO.zi} · ora ${RC_INFO.ora}<br>${RC_INFO.loc}<br><span style="color:#ffc90e">⏱ ${RC_INFO.durata}</span></div>${body}<button class="cl" id="rcCl">Închide</button></div>`;
   ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
   document.body.appendChild(ov);
   document.getElementById("rcCl").onclick=()=>ov.remove();
